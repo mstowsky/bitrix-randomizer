@@ -100,3 +100,51 @@ def test_parse_nested_indexed_array() -> None:
             "name": ["value", "second"],
         },
     }
+
+
+def test_parse_realistic_bitrix_robot_payload() -> None:
+    body = (
+        b"workflow_id=6ab5bcfde8e8b0.39728274"
+        b"&code=test_robot"
+        b"&document_id[0]=crm"
+        b"&document_id[1]=CCrmDocumentDeal"
+        b"&document_id[2]=DEAL_17"
+        b"&document_type[0]=crm"
+        b"&document_type[1]=CCrmDocumentDeal"
+        b"&document_type[2]=DEAL"
+        b"&event_token=token123"
+        b"&properties[text]=Test%20message"
+        b"&use_subscription=Y"
+        b"&timeout_duration=0"
+        b"&ts=1790295294"
+        b"&auth[access_token]=access123"
+        b"&auth[refresh_token]=refresh123"
+        b"&auth[domain]=example.bitrix24.com"
+        b"&auth[client_endpoint]=https%3A%2F%2Fexample.bitrix24.com%2Frest%2F"
+        b"&auth[application_token]=application123"
+    )
+
+    result = parse_robot_form_payload(body)
+
+    assert result["workflow_id"] == "6ab5bcfde8e8b0.39728274"
+    assert result["code"] == "test_robot"
+    assert result["document_id"] == [
+        "crm",
+        "CCrmDocumentDeal",
+        "DEAL_17",
+    ]
+    assert result["document_type"] == [
+        "crm",
+        "CCrmDocumentDeal",
+        "DEAL",
+    ]
+    assert result["event_token"] == "token123"
+    assert result["properties"] == {"text": "Test message"}
+    assert result["use_subscription"] == "Y"
+    assert result["timeout_duration"] == "0"
+    assert result["ts"] == "1790295294"
+    assert result["auth"]["access_token"] == "access123"
+    assert result["auth"]["refresh_token"] == "refresh123"
+    assert result["auth"]["domain"] == "example.bitrix24.com"
+    assert result["auth"]["client_endpoint"] == ("https://example.bitrix24.com/rest/")
+    assert result["auth"]["application_token"] == "application123"
