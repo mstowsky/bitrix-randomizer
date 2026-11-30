@@ -12,6 +12,8 @@ from app.main import app
 TEST_DEAL_ID = 17
 TEST_GENERATED_NUMBER = 42
 TEST_NUMBER_FIELD = "UF_CRM_1795431961"
+TEST_GENERATED_TEXT = "Ab12Cd34Ef56"
+TEST_TEXT_FIELD = "UF_CRM_1795431973"
 
 
 @pytest.fixture
@@ -37,7 +39,7 @@ def robot_service_mock(monkeypatch):
 
     monkeypatch.setattr(
         "app.api.routes.robots.GeneratorService.generate_number",
-        lambda self, min_value, max_value: TEST_GENERATED_NUMBER,
+        lambda self, length, **kwargs: TEST_GENERATED_TEXT,
     )
 
     return service
@@ -171,6 +173,59 @@ def test_robot_request_generates_number_and_updates_deal(
         deal_id=TEST_DEAL_ID,
         select=["id", TEST_NUMBER_FIELD],
     )
+
+
+def test_robot_request_generates_text_and_updates_deal(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    """A valid request generates text and saves it to the CRM deal."""
+    import app.api.routes.robots as robot_routes
+
+    portal = configure_valid_robot_request(robot_service_mock)
+
+    monkeypatch.setattr(
+        robot_routes,
+        "GENERATOR_TYPE",
+        "text",
+    )
+
+    robot_service_mock.get_deal.side_effect = [
+        {
+            "id": TEST_DEAL_ID,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+        {
+            "id": TEST_DEAL_ID,
+            TEST_TEXT_FIELD: TEST_GENERATED_TEXT,
+        },
+    ]
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={
+            TEST_TEXT_FIELD: TEST_GENERATED_TEXT,
+        },
+    )
+
+    robot_service_mock.get_deal.assert_awaited_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        select=["id", TEST_TEXT_FIELD],
+    )
+
+    assert robot_service_mock.get_deal.await_count == 2
 
 
 def test_robot_request_with_invalid_application_token_returns_403(

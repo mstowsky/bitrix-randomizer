@@ -34,6 +34,22 @@ SENSITIVE_KEYWORDS = (
     "cookie",
 )
 
+# Temporary generator configuration for development and API testing.
+# Type = 'number' or 'text'
+GENERATOR_TYPE = "number"
+
+NUMBER_FIELD = "UF_CRM_1795431961"
+TEXT_FIELD = "UF_CRM_1795431973"
+
+NUMBER_MIN_VALUE = -100
+NUMBER_MAX_VALUE = 100
+
+TEXT_LENGTH = 12
+TEXT_USE_RUSSIAN = False
+TEXT_USE_ENGLISH = True
+TEXT_USE_DIGITS = True
+TEXT_CASE = "mixed"
+
 
 def redact_sensitive_values(value: Any) -> Any:
     """Recursively redact sensitive values in a payload."""
@@ -173,10 +189,39 @@ async def handle_bitrix24_robot(
     )
 
     generator = GeneratorService()
-    generated_value = generator.generate_number(
-        min_value=1,
-        max_value=100,
-    )
+
+    if GENERATOR_TYPE == "number":
+        target_field = NUMBER_FIELD
+        generated_value = generator.generate_number(
+            min_value=NUMBER_MIN_VALUE,
+            max_value=NUMBER_MAX_VALUE,
+        )
+        logger.info(
+            "Generated random number: deal_id=%s, value=%s",
+            deal_id,
+            generated_value,
+        )
+
+    elif GENERATOR_TYPE == "text":
+        target_field = TEXT_FIELD
+        generated_value = generator.generate_text(
+            length=TEXT_LENGTH,
+            use_russian=TEXT_USE_RUSSIAN,
+            use_english=TEXT_USE_ENGLISH,
+            use_digits=TEXT_USE_DIGITS,
+            case=TEXT_CASE,
+        )
+        logger.info(
+            "Generated random text: deal_id=%s, length=%s",
+            deal_id,
+            len(generated_value),
+        )
+
+    else:
+        raise HTTPException(
+            status_code=500,
+            detail="Unsupported generator type.",
+        )
 
     logger.info(
         "Generated random number: deal_id=%s, value=%s",
@@ -189,7 +234,7 @@ async def handle_bitrix24_robot(
             portal=portal,
             deal_id=deal_id,
             fields={
-                "UF_CRM_1795431961": generated_value,
+                target_field: generated_value,
             },
         )
     except Bitrix24APIError as exc:
@@ -213,7 +258,7 @@ async def handle_bitrix24_robot(
         updated_deal = await service.get_deal(
             portal=portal,
             deal_id=deal_id,
-            select=["id", "UF_CRM_1795431961"],
+            select=["id", target_field],
         )
     except Bitrix24APIError as exc:
         logger.exception("Failed to verify CRM deal update.")
@@ -222,7 +267,7 @@ async def handle_bitrix24_robot(
             detail="Failed to verify CRM deal update.",
         ) from exc
 
-    actual_value = updated_deal.get("UF_CRM_1795431961")
+    actual_value = updated_deal.get(target_field)
 
     if actual_value != generated_value:
         logger.error(
