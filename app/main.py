@@ -12,11 +12,15 @@ from app.api.routes.pages import router as pages_router
 from app.api.routes.robots import router as robots_router
 from app.core.config import settings
 from app.core.constants import LOG_LEVEL
+from app.core.logging_config import configure_httpx_logging
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
 
 # Настраиваем вывод логов приложения.
 logging.basicConfig(level=LOG_LEVEL)
+
+# Маскируем секреты в HTTPX INFO-логах.
+configure_httpx_logging()
 
 # Подключаем маршруты приложения.
 app.include_router(health_router)
