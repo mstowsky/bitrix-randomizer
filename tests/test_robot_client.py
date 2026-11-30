@@ -250,11 +250,15 @@ async def test_list_robots_rejects_invalid_result(
 
 
 @pytest.mark.asyncio
-async def test_ensure_robot_skips_existing_robot(
+async def test_ensure_robot_updates_existing_robot(
     robot_client: Bitrix24RobotClient,
     robot_params: dict[str, object],
 ) -> None:
-    """An already registered robot is not registered again."""
+    """An already registered robot is updated instead of registered again."""
+    expected_fields = {
+        field: value for field, value in robot_params.items() if field in robot_client.UPDATE_FIELDS
+    }
+
     with (
         patch.object(
             robot_client,
@@ -267,6 +271,12 @@ async def test_ensure_robot_skips_existing_robot(
             "add_robot",
             new_callable=AsyncMock,
         ) as add_robot,
+        patch.object(
+            robot_client,
+            "update_robot",
+            new_callable=AsyncMock,
+            return_value=True,
+        ) as update_robot,
     ):
         result = await robot_client.ensure_robot(
             client_endpoint="https://example.bitrix24.com/rest/",
@@ -274,9 +284,15 @@ async def test_ensure_robot_skips_existing_robot(
             params=robot_params,
         )
 
-    assert result is False
+    assert result is True
     list_robots.assert_awaited_once()
     add_robot.assert_not_awaited()
+    update_robot.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        code="bitrix_randomizer",
+        fields=expected_fields,
+    )
 
 
 @pytest.mark.asyncio

@@ -17,7 +17,20 @@ class Bitrix24RobotAPIError(Exception):
 
 
 class Bitrix24RobotClient:
-    """Client for registering CRM robots in Bitrix24."""
+    """Client for registering and updating CRM robots in Bitrix24."""
+
+    # These fields can be updated without replacing robot properties.
+    UPDATE_FIELDS = {
+        "HANDLER",
+        "AUTH_USER_ID",
+        "USE_SUBSCRIPTION",
+        "NAME",
+        "DESCRIPTION",
+        "DOCUMENT_TYPE",
+        "FILTER",
+        "USE_PLACEMENT",
+        "PLACEMENT_HANDLER",
+    }
 
     def __init__(self, timeout: float = 15.0) -> None:
         """Initialize the client."""
@@ -126,13 +139,60 @@ class Bitrix24RobotClient:
 
         return result
 
+    async def update_robot(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        code: str,
+        fields: dict[str, object],
+    ) -> bool:
+        """Update an existing CRM robot using bizproc.robot.update."""
+        if not code:
+            raise ValueError("Robot parameter CODE is required.")
+
+        if not fields:
+            raise ValueError("Robot fields are required for update.")
+
+        if "auth" in fields or "CODE" in fields:
+            raise ValueError("Robot update fields must not contain auth or CODE.")
+
+        unsupported_fields = set(fields) - self.UPDATE_FIELDS
+
+        if unsupported_fields:
+            raise ValueError(
+                "Unsupported robot update fields: " + ", ".join(sorted(unsupported_fields))
+            )
+
+        response_data = await self._request(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="bizproc.robot.update",
+            params={
+                "CODE": code,
+                "FIELDS": fields,
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, bool):
+            raise ValueError("Invalid result from Bitrix24 bizproc.robot.update.")
+
+        logger.info(
+            "Bitrix24 bizproc.robot.update for %s returned result: %s",
+            code,
+            result,
+        )
+
+        return result
+
     async def ensure_robot(
         self,
         client_endpoint: str,
         access_token: str,
         params: dict[str, object],
     ) -> bool:
-        """Register a robot only if its code is not already registered."""
+        """Register a missing robot or update an existing one."""
         code = params.get("CODE")
 
         if not isinstance(code, str) or not code:
@@ -146,20 +206,30 @@ class Bitrix24RobotClient:
             access_token=access_token,
         )
 
-        if code in registered_codes:
+        if code not in registered_codes:
             logger.info(
-                "Bitrix24 robot %s is already registered; registration skipped.",
+                "Bitrix24 robot %s is not registered; starting registration.",
                 code,
             )
-            return False
+
+            return await self.add_robot(
+                client_endpoint=client_endpoint,
+                access_token=access_token,
+                params=params,
+            )
 
         logger.info(
-            "Bitrix24 robot %s is not registered; starting registration.",
+            "Bitrix24 robot %s is already registered; updating its configuration.",
             code,
         )
 
-        return await self.add_robot(
+        update_fields = {
+            field: value for field, value in params.items() if field in self.UPDATE_FIELDS
+        }
+
+        return await self.update_robot(
             client_endpoint=client_endpoint,
             access_token=access_token,
-            params=params,
+            code=code,
+            fields=update_fields,
         )
