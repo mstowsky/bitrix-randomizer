@@ -9,6 +9,10 @@ from app.api.routes.robots import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
 
+TEST_DEAL_ID = 17
+TEST_GENERATED_NUMBER = 42
+TEST_NUMBER_FIELD = "UF_CRM_1795431961"
+
 
 @pytest.fixture
 def client():
@@ -29,6 +33,11 @@ def robot_service_mock(monkeypatch):
     monkeypatch.setattr(
         "app.api.routes.robots.Bitrix24RobotService",
         lambda db: service,
+    )
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.GeneratorService.generate_number",
+        lambda self, min_value, max_value: TEST_GENERATED_NUMBER,
     )
 
     return service
@@ -59,49 +68,64 @@ def make_robot_payload() -> dict[str, str]:
     }
 
 
-def test_robot_request_is_validated_and_returns_501(
-    client,
-    robot_service_mock,
-):
-    """A valid request passes authorization and reaches execution placeholder."""
+def configure_valid_robot_request(robot_service_mock):
+    """Configure the service mock for a valid robot request."""
     portal = Mock()
     portal.id = "test-portal-id"
 
     robot_service_mock.validate_request.return_value = portal
-    robot_service_mock.extract_deal_id.return_value = 17
+    robot_service_mock.extract_deal_id.return_value = TEST_DEAL_ID
+
     robot_service_mock.get_deal = AsyncMock(
-        return_value={
-            "id": 17,
-            "title": "Test deal",
-            "stageId": "NEW",
-        },
+        side_effect=[
+            {
+                "id": TEST_DEAL_ID,
+                "title": "Test deal",
+                "stageId": "NEW",
+            },
+            {
+                "id": TEST_DEAL_ID,
+                TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER,
+            },
+        ],
     )
+
     robot_service_mock.list_deal_custom_fields = AsyncMock(
         return_value=[
             {
-                "id": 101,
-                "name": "UF_CRM_1234567890",
+                "id": 232,
+                "name": TEST_NUMBER_FIELD,
                 "userTypeId": "integer",
                 "editFormLabel": "Целое число",
             },
             {
-                "id": 102,
-                "name": "UF_CRM_1234567891",
+                "id": 234,
+                "name": "UF_CRM_1795431973",
                 "userTypeId": "string",
                 "editFormLabel": "Строка",
             },
         ],
     )
 
+    robot_service_mock.update_deal = AsyncMock(return_value=True)
+
+    return portal
+
+
+def test_robot_request_generates_number_and_updates_deal(
+    client,
+    robot_service_mock,
+):
+    """A valid request generates a number and saves it to the CRM deal."""
+    portal = configure_valid_robot_request(robot_service_mock)
+
     response = client.post(
         "/robots/bitrix24",
         data=make_robot_payload(),
     )
 
-    assert response.status_code == 501
-    assert response.json() == {
-        "detail": "Robot execution is not implemented yet.",
-    }
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
 
     robot_service_mock.validate_request.assert_called_once()
 
@@ -125,10 +149,27 @@ def test_robot_request_is_validated_and_returns_501(
     assert robot_request.auth.member_id == "test-member-id"
 
     robot_service_mock.extract_deal_id.assert_called_once_with(robot_request)
-    robot_service_mock.get_deal.assert_awaited_once_with(
+
+    robot_service_mock.get_deal.assert_any_await(
         portal=portal,
-        deal_id=17,
+        deal_id=TEST_DEAL_ID,
         select=["id", "title", "stageId"],
+    )
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={
+            TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER,
+        },
+    )
+
+    assert robot_service_mock.get_deal.await_count == 2
+
+    robot_service_mock.get_deal.assert_awaited_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        select=["id", TEST_NUMBER_FIELD],
     )
 
 
@@ -238,12 +279,12 @@ def test_robot_request_with_crm_api_error_returns_502(
     client,
     robot_service_mock,
 ):
-    """A Bitrix24 CRM API error is returned as a gateway error."""
+    """A Bitrix24 CRM API error while retrieving a deal is returned as a gateway error."""
     portal = Mock()
     portal.id = "test-portal-id"
 
     robot_service_mock.validate_request.return_value = portal
-    robot_service_mock.extract_deal_id.return_value = 17
+    robot_service_mock.extract_deal_id.return_value = TEST_DEAL_ID
     robot_service_mock.get_deal = AsyncMock(
         side_effect=Bitrix24APIError(
             method="crm.deal.get",
@@ -264,3 +305,92 @@ def test_robot_request_with_crm_api_error_returns_502(
     }
 
     robot_service_mock.get_deal.assert_awaited_once()
+
+
+def test_robot_request_with_update_api_error_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A Bitrix24 CRM API error while updating a deal is returned as a gateway error."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.update_deal.side_effect = Bitrix24APIError(
+        method="crm.deal.update",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Failed to update CRM deal.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once()
+
+
+def test_robot_request_with_failed_update_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A false result from the CRM update operation is treated as a failure."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.update_deal.return_value = False
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Bitrix24 did not confirm CRM deal update.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once()
+
+
+def test_robot_request_with_mismatched_saved_value_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A deal is not considered updated if the saved value differs."""
+    portal = configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.get_deal.side_effect = [
+        {
+            "id": TEST_DEAL_ID,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+        {
+            "id": TEST_DEAL_ID,
+            TEST_NUMBER_FIELD: 99,
+        },
+    ]
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "CRM deal update verification failed.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={
+            TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER,
+        },
+    )
+
+    assert robot_service_mock.get_deal.await_count == 2

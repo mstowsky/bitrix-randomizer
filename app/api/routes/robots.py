@@ -11,6 +11,7 @@ from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.schemas.robots import Bitrix24RobotRequest
+from app.services.generator_service import GeneratorService
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
@@ -171,8 +172,71 @@ async def handle_bitrix24_robot(
         deal_id,
     )
 
-    # Execution logic will be implemented in the next step.
-    raise HTTPException(
-        status_code=501,
-        detail="Robot execution is not implemented yet.",
+    generator = GeneratorService()
+    generated_value = generator.generate_number(
+        min_value=1,
+        max_value=100,
     )
+
+    logger.info(
+        "Generated random number: deal_id=%s, value=%s",
+        deal_id,
+        generated_value,
+    )
+
+    try:
+        updated = await service.update_deal(
+            portal=portal,
+            deal_id=deal_id,
+            fields={
+                "UF_CRM_1795431961": generated_value,
+            },
+        )
+    except Bitrix24APIError as exc:
+        logger.exception("Failed to update CRM deal in Bitrix24.")
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to update CRM deal.",
+        ) from exc
+
+    if not updated:
+        logger.error(
+            "Bitrix24 did not confirm CRM deal update: deal_id=%s",
+            deal_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Bitrix24 did not confirm CRM deal update.",
+        )
+
+    try:
+        updated_deal = await service.get_deal(
+            portal=portal,
+            deal_id=deal_id,
+            select=["id", "UF_CRM_1795431961"],
+        )
+    except Bitrix24APIError as exc:
+        logger.exception("Failed to verify CRM deal update.")
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to verify CRM deal update.",
+        ) from exc
+
+    actual_value = updated_deal.get("UF_CRM_1795431961")
+
+    if actual_value != generated_value:
+        logger.error(
+            "CRM deal update verification failed: deal_id=%s",
+            deal_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="CRM deal update verification failed.",
+        )
+
+    logger.info(
+        "CRM deal successfully updated and verified: deal_id=%s",
+        deal_id,
+    )
+
+    return {"result": "success"}
