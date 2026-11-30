@@ -23,7 +23,7 @@ async def test_get_deal_success(
         "id": 123,
         "title": "Test deal",
         "stageId": "NEW",
-        "ufCrm123456": "Existing value",
+        "UF_CRM_123456": "Existing value",
     }
     crm_client.rest_client.call = AsyncMock(
         return_value={"result": {"item": deal}},
@@ -33,7 +33,7 @@ async def test_get_deal_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         deal_id=123,
-        select=["id", "title", "stageId", "ufCrm123456"],
+        select=["id", "title", "stageId", "UF_CRM_123456"],
     )
 
     assert result == deal
@@ -44,7 +44,7 @@ async def test_get_deal_success(
         version=Bitrix24APIVersion.V3,
         params={
             "id": 123,
-            "select": ["id", "title", "stageId", "ufCrm123456"],
+            "select": ["id", "title", "stageId", "UF_CRM_123456"],
         },
     )
 
@@ -120,10 +120,10 @@ async def test_update_deal_success(
     """A successfully updated deal returns True."""
     fields = {
         "title": "Updated deal",
-        "ufCrm123456": "Generated value",
+        "UF_CRM_123456": "Generated value",
     }
     crm_client.rest_client.call = AsyncMock(
-        return_value={"result": True},
+        return_value={"result": {"result": True}},
     )
 
     result = await crm_client.update_deal(
@@ -183,7 +183,7 @@ async def test_update_deal_rejects_invalid_result(
         return_value={"result": {"item": {"id": 123}}},
     )
 
-    with pytest.raises(ValueError, match="Invalid result"):
+    with pytest.raises(ValueError, match="Invalid update status"):
         await crm_client.update_deal(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",

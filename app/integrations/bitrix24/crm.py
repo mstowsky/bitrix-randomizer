@@ -77,7 +77,12 @@ class Bitrix24CRMClient:
 
         result = response_data.get("result")
 
-        if not isinstance(result, bool):
+        if not isinstance(result, dict):
             raise ValueError("Invalid result from Bitrix24 crm.deal.update.")
 
-        return result
+        updated = result.get("result")
+
+        if not isinstance(updated, bool):
+            raise ValueError("Invalid update status from Bitrix24 crm.deal.update.")
+
+        return updated
