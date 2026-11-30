@@ -128,6 +128,32 @@ async def handle_bitrix24_robot(
                 detail="Failed to retrieve CRM deal.",
             ) from exc
 
+        try:
+            custom_fields = await service.list_deal_custom_fields(
+                portal=portal,
+            )
+        except Bitrix24APIError as exc:
+            logger.exception(
+                "Failed to retrieve CRM deal custom fields from Bitrix24.",
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to retrieve CRM deal custom fields.",
+            ) from exc
+
+        logger.info(
+            "CRM deal custom fields retrieved: %s",
+            [
+                {
+                    "id": field.get("id"),
+                    "name": field.get("name"),
+                    "userTypeId": field.get("userTypeId"),
+                    "editFormLabel": field.get("editFormLabel"),
+                }
+                for field in custom_fields
+            ],
+        )
+
         logger.info(
             "CRM deal successfully retrieved: deal_id=%s, fields=%s",
             deal.get("id"),

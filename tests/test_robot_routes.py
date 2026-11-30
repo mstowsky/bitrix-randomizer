@@ -76,6 +76,22 @@ def test_robot_request_is_validated_and_returns_501(
             "stageId": "NEW",
         },
     )
+    robot_service_mock.list_deal_custom_fields = AsyncMock(
+        return_value=[
+            {
+                "id": 101,
+                "name": "UF_CRM_1234567890",
+                "userTypeId": "integer",
+                "editFormLabel": "Целое число",
+            },
+            {
+                "id": 102,
+                "name": "UF_CRM_1234567891",
+                "userTypeId": "string",
+                "editFormLabel": "Строка",
+            },
+        ],
+    )
 
     response = client.post(
         "/robots/bitrix24",

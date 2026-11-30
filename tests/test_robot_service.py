@@ -280,3 +280,59 @@ async def test_get_deal_propagates_token_refresh_error(
         )
 
     robot_service.crm_client.get_deal.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_list_deal_custom_fields_uses_portal_credentials(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """Custom deal fields are retrieved using the portal's OAuth credentials."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    fields = [
+        {
+            "id": 101,
+            "name": "UF_CRM_1234567890",
+            "userTypeId": "integer",
+            "editFormLabel": "Целое число",
+        },
+    ]
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        return_value="stored-access-token",
+    )
+    robot_service.crm_client.list_deal_custom_fields = AsyncMock(
+        return_value=fields,
+    )
+
+    result = await robot_service.list_deal_custom_fields(portal=portal)
+
+    assert result == fields
+
+    robot_service.portal_service.get_valid_access_token.assert_awaited_once_with(
+        "portal-id",
+    )
+    robot_service.crm_client.list_deal_custom_fields.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="stored-access-token",
+    )
+
+
+@pytest.mark.asyncio
+async def test_list_deal_custom_fields_rejects_missing_client_endpoint(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A portal without a REST endpoint cannot list custom deal fields."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = None
+
+    robot_service.crm_client.list_deal_custom_fields = AsyncMock()
+
+    with pytest.raises(ValueError, match="REST endpoint"):
+        await robot_service.list_deal_custom_fields(portal=portal)
+
+    robot_service.portal_service.get_valid_access_token.assert_not_called()
+    robot_service.crm_client.list_deal_custom_fields.assert_not_awaited()
