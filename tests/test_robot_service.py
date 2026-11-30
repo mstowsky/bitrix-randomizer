@@ -9,6 +9,7 @@ from app.schemas.robots import Bitrix24RobotRequest
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
+    InvalidRobotContext,
 )
 
 
@@ -53,7 +54,10 @@ def test_validate_request_accepts_valid_token(
 
     robot_service.portal_service.get_by_member_id.return_value = portal
 
-    robot_service.validate_request(robot_request)
+    result = robot_service.validate_request(robot_request)
+
+    assert result is portal
+    robot_service.portal_service.get_by_member_id.assert_called_once_with("member-123")
 
     robot_service.portal_service.get_by_member_id.assert_called_once_with("member-123")
 
@@ -140,3 +144,52 @@ def test_validate_request_rejects_missing_auth_data(
         robot_service.validate_request(request)
 
     robot_service.portal_service.get_by_member_id.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("document_id", "expected_deal_id"),
+    [
+        (["crm", "CCrmDocumentDeal", "DEAL_17"], 17),
+        (["crm", "CCrmDocumentDeal", "DEAL_1"], 1),
+        (["crm", "CCrmDocumentDeal", "DEAL_123456"], 123456),
+    ],
+)
+def test_extract_deal_id_accepts_valid_context(
+    robot_service: Bitrix24RobotService,
+    robot_request: Bitrix24RobotRequest,
+    document_id: list[str],
+    expected_deal_id: int,
+) -> None:
+    """A valid deal document context returns its numeric ID."""
+    request = robot_request.model_copy(update={"document_id": document_id})
+
+    assert robot_service.extract_deal_id(request) == expected_deal_id
+
+
+@pytest.mark.parametrize(
+    "document_id",
+    [
+        ["crm", "CCrmDocumentDeal", "LEAD_17"],
+        ["crm", "CCrmDocumentDeal", "CONTACT_17"],
+        ["crm", "CCrmDocumentDeal", ""],
+        ["crm", "CCrmDocumentDeal", "DEAL_0"],
+        ["crm", "CCrmDocumentDeal", "DEAL_-17"],
+        ["crm", "CCrmDocumentDeal", "DEAL_abc"],
+        ["crm", "CCrmDocumentDeal", "DEAL_17_extra"],
+        ["crm", "WrongDocumentType", "DEAL_17"],
+        ["wrong", "CCrmDocumentDeal", "DEAL_17"],
+        [],
+        ["crm", "CCrmDocumentDeal"],
+        ["crm", "CCrmDocumentDeal", "DEAL_17", "extra"],
+    ],
+)
+def test_extract_deal_id_rejects_invalid_context(
+    robot_service: Bitrix24RobotService,
+    robot_request: Bitrix24RobotRequest,
+    document_id: list[str],
+) -> None:
+    """An invalid deal document context is rejected."""
+    request = robot_request.model_copy(update={"document_id": document_id})
+
+    with pytest.raises(InvalidRobotContext):
+        robot_service.extract_deal_id(request)

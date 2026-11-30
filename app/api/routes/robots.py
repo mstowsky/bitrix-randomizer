@@ -13,6 +13,7 @@ from app.schemas.robots import Bitrix24RobotRequest
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
+    InvalidRobotContext,
 )
 
 router = APIRouter()
@@ -104,12 +105,32 @@ async def handle_bitrix24_robot(
     service = Bitrix24RobotService(db)
 
     try:
-        service.validate_request(robot_request)
+        portal = service.validate_request(robot_request)
     except InvalidRobotApplicationToken as exc:
         raise HTTPException(
             status_code=403,
             detail="Forbidden",
         ) from exc
+
+    try:
+        deal_id = service.extract_deal_id(robot_request)
+    except InvalidRobotContext as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid CRM robot document context.",
+        ) from exc
+
+    logger.info(
+        "Validated CRM robot context: portal_id=%s, deal_id=%s",
+        portal.id,
+        deal_id,
+    )
+
+    # Execution logic will be implemented in the next step.
+    raise HTTPException(
+        status_code=501,
+        detail="Robot execution is not implemented yet.",
+    )
 
     # Execution logic will be implemented in the next step.
     raise HTTPException(
