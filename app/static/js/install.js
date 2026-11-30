@@ -3,21 +3,29 @@
  * Registers application event handlers and completes installation.
  */
 
-document.addEventListener("DOMContentLoaded", function () {
-    const statusElement = document.getElementById("installation-status");
+// The script is loaded at the end of the HTML body, so the status element
+// is already available. Register BX24.install immediately, before the
+// Bitrix24 JavaScript library completes its initialization.
+const statusElement = document.getElementById("installation-status");
 
-    if (!statusElement) {
-        console.error("Installation status element was not found.");
-        return;
-    }
-
-    if (typeof BX24 === "undefined" || !BX24) {
-        statusElement.textContent =
-            "Не удалось загрузить библиотеку Bitrix24. Обновите страницу.";
-        return;
-    }
-
+if (!statusElement) {
+    console.error("Installation status element was not found.");
+} else if (typeof BX24 === "undefined" || !BX24) {
+    statusElement.textContent =
+        "Не удалось загрузить библиотеку Bitrix24. Обновите страницу.";
+    console.error("Bitrix24 JavaScript library is unavailable.");
+} else {
     let installationFinished = false;
+
+    // Complete the installation callback only once.
+    function finishInstallation() {
+        if (installationFinished) {
+            return;
+        }
+
+        installationFinished = true;
+        BX24.installFinish();
+    }
 
     // Build the absolute URL of the application event handler.
     function getEventHandlerUrl() {
@@ -77,7 +85,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Handle the first application launch and complete installation.
+    // Register the first-launch callback immediately.
     BX24.install(async function () {
         try {
             statusElement.textContent =
@@ -88,22 +96,17 @@ document.addEventListener("DOMContentLoaded", function () {
             await ensureEventHandler("ONAPPINSTALL", handlerUrl);
             await ensureEventHandler("ONAPPUNINSTALL", handlerUrl);
 
-            if (installationFinished) {
-                return;
-            }
-
-            installationFinished = true;
-
             statusElement.textContent =
                 "Обработчики зарегистрированы. Завершение установки...";
-
-            BX24.installFinish();
         } catch (error) {
             console.error("Application installation failed.", error);
 
             statusElement.textContent =
                 "Не удалось завершить установку приложения. " +
                 "Проверьте подключение и попробуйте обновить страницу.";
+        } finally {
+            // Always finish the first-launch callback, including on errors.
+            finishInstallation();
         }
     });
-});
+}
