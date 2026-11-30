@@ -36,7 +36,7 @@ SENSITIVE_KEYWORDS = (
 
 # Temporary generator configuration for development and API testing.
 # Type = 'number' or 'text'
-GENERATOR_TYPE = "number"
+GENERATOR_TYPE = "text"
 
 NUMBER_FIELD = "UF_CRM_1795431961"
 TEXT_FIELD = "UF_CRM_1795431973"
