@@ -20,6 +20,10 @@ from app.integrations.bitrix24.oauth import (
     Bitrix24OAuthClient,
     Bitrix24OAuthError,
 )
+from app.integrations.bitrix24.robots import (
+    Bitrix24RobotAPIError,
+    Bitrix24RobotClient,
+)
 from app.schemas.events import AppInstallEvent, AppUninstallEvent
 from app.services.event_service import (
     Bitrix24EventService,
@@ -128,6 +132,12 @@ async def handle_bitrix24_event(
                     detail="Bitrix24 event handler URL is not configured.",
                 )
 
+            if not settings.bitrix24_robot_handler_url:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Bitrix24 robot handler URL is not configured.",
+                )
+
             # Verify the event against the fixed Bitrix24 authorization server.
             oauth_client = Bitrix24OAuthClient()
             await oauth_client.validate_installation(
@@ -145,6 +155,31 @@ async def handle_bitrix24_event(
                 access_token=event.auth.access_token,
                 event="ONAPPUNINSTALL",
                 handler=settings.bitrix24_event_handler_url,
+            )
+
+            # Register the CRM robot after the application event handler.
+            robot_client = Bitrix24RobotClient()
+
+            await robot_client.ensure_robot(
+                client_endpoint=event.auth.client_endpoint,
+                access_token=event.auth.access_token,
+                params={
+                    "CODE": "bitrix_randomizer",
+                    "HANDLER": settings.bitrix24_robot_handler_url,
+                    "NAME": "Рандомайзер данных",
+                    "DESCRIPTION": "Генерация случайных значений для сделок",
+                    "DOCUMENT_TYPE": [
+                        "crm",
+                        "CCrmDocumentDeal",
+                        "DEAL",
+                    ],
+                    "FILTER": {
+                        "INCLUDE": [
+                            ["crm", "CCrmDocumentDeal"],
+                        ],
+                    },
+                    "USE_SUBSCRIPTION": "N",
+                },
             )
 
             # Mark installation as ready only after all setup operations succeed.
@@ -168,6 +203,13 @@ async def handle_bitrix24_event(
             status_code=502,
             detail="Failed to register Bitrix24 event handler.",
         ) from exc
+
+    except Bitrix24RobotAPIError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Failed to register Bitrix24 CRM robot.",
+        ) from exc
+
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502,

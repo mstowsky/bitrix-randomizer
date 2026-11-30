@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     client_secret: str = ""
 
     bitrix24_event_handler_url: str = ""
+    bitrix24_robot_handler_url: str = ""
 
     encryption_key: str
 

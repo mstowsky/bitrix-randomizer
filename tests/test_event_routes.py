@@ -28,6 +28,7 @@ def installation_mocks(monkeypatch):
     service = Mock()
     oauth_validate = AsyncMock()
     ensure_handler = AsyncMock(return_value=True)
+    ensure_robot = AsyncMock(return_value=True)
 
     monkeypatch.setattr(
         "app.api.routes.events.Bitrix24EventService",
@@ -45,6 +46,16 @@ def installation_mocks(monkeypatch):
         "app.api.routes.events.settings.bitrix24_event_handler_url",
         "https://example.com/events/bitrix24",
     )
+    monkeypatch.setattr(
+        "app.api.routes.events.Bitrix24RobotClient.ensure_robot",
+        ensure_robot,
+    )
+    monkeypatch.setattr(
+        "app.api.routes.events.settings.bitrix24_robot_handler_url",
+        "https://example.com/robots/bitrix24",
+    )
+
+    service.robot_registration_mock = ensure_robot
 
     return service, oauth_validate, ensure_handler
 
@@ -115,6 +126,27 @@ def test_install_event_returns_200(client, installation_mocks):
         access_token="test-access-token",
         event="ONAPPUNINSTALL",
         handler="https://example.com/events/bitrix24",
+    )
+    service.robot_registration_mock.assert_awaited_once_with(
+        client_endpoint="https://test.bitrix24.ru/rest/",
+        access_token="test-access-token",
+        params={
+            "CODE": "bitrix_randomizer",
+            "HANDLER": "https://example.com/robots/bitrix24",
+            "NAME": "Рандомайзер данных",
+            "DESCRIPTION": "Генерация случайных значений для сделок",
+            "DOCUMENT_TYPE": [
+                "crm",
+                "CCrmDocumentDeal",
+                "DEAL",
+            ],
+            "FILTER": {
+                "INCLUDE": [
+                    ["crm", "CCrmDocumentDeal"],
+                ],
+            },
+            "USE_SUBSCRIPTION": "N",
+        },
     )
     service.mark_installation_ready.assert_called_once_with(portal)
 
@@ -387,3 +419,58 @@ def test_uninstall_event_form_data_returns_200(client, monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
     service.handle_app_uninstall.assert_called_once()
+
+
+def test_install_event_without_robot_handler_url_returns_500(
+    client,
+    monkeypatch,
+):
+    """Installation is rejected when the robot handler URL is missing."""
+    service = Mock()
+    oauth_client = Mock(validate_installation=AsyncMock())
+
+    monkeypatch.setattr(
+        "app.api.routes.events.Bitrix24EventService",
+        lambda db: service,
+    )
+    monkeypatch.setattr(
+        "app.api.routes.events.Bitrix24OAuthClient",
+        lambda: oauth_client,
+    )
+    monkeypatch.setattr(
+        "app.api.routes.events.settings.bitrix24_robot_handler_url",
+        "",
+    )
+
+    response = client.post(
+        "/events/bitrix24",
+        json=make_install_payload(),
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == ("Bitrix24 robot handler URL is not configured.")
+    oauth_client.validate_installation.assert_not_awaited()
+    service.handle_app_install.assert_not_called()
+
+
+def test_install_event_robot_api_error_returns_502(
+    client,
+    installation_mocks,
+):
+    """A Bitrix24 robot registration error prevents installation completion."""
+    from app.integrations.bitrix24.robots import Bitrix24RobotAPIError
+
+    service, _, _ = installation_mocks
+    service.robot_registration_mock.side_effect = Bitrix24RobotAPIError(
+        "ERROR_ACTIVITY_ADD_FAILURE",
+        "Robot registration failed",
+    )
+
+    response = client.post(
+        "/events/bitrix24",
+        json=make_install_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == ("Failed to register Bitrix24 CRM robot.")
+    service.mark_installation_ready.assert_not_called()
