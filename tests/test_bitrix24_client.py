@@ -1,0 +1,311 @@
+"""Tests for the shared Bitrix24 REST HTTP client."""
+
+import httpx
+import pytest
+
+import app.integrations.bitrix24.client as client_module
+from app.integrations.bitrix24.client import (
+    Bitrix24APIError,
+    Bitrix24APIVersion,
+    Bitrix24RESTClient,
+)
+
+
+@pytest.fixture
+def rest_client() -> Bitrix24RESTClient:
+    """Provide a shared REST client."""
+    return Bitrix24RESTClient()
+
+
+def mock_http_response(monkeypatch, response: httpx.Response) -> list[httpx.Request]:
+    """Mock AsyncClient and capture outgoing requests."""
+    requests: list[httpx.Request] = []
+    async_client_class = httpx.AsyncClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return response
+
+    transport = httpx.MockTransport(handler)
+
+    def async_client_factory(*, timeout: float) -> httpx.AsyncClient:
+        return async_client_class(transport=transport, timeout=timeout)
+
+    monkeypatch.setattr(
+        client_module.httpx,
+        "AsyncClient",
+        async_client_factory,
+    )
+
+    return requests
+
+
+def test_build_url_for_rest_v2() -> None:
+    """Build a REST 2.0 URL using the existing client endpoint."""
+    url = Bitrix24RESTClient._build_url(
+        "https://example.bitrix24.com/rest/",
+        "event.get",
+        Bitrix24APIVersion.V2,
+    )
+
+    assert url == "https://example.bitrix24.com/rest/event.get"
+
+
+def test_build_url_for_rest_v3() -> None:
+    """Build a REST 3.0 URL from the existing client endpoint."""
+    url = Bitrix24RESTClient._build_url(
+        "https://example.bitrix24.com/rest/",
+        "crm.item.get",
+        Bitrix24APIVersion.V3,
+    )
+
+    assert url == "https://example.bitrix24.com/rest/api/crm.item.get"
+
+
+@pytest.mark.asyncio
+async def test_call_sends_authenticated_rest_v2_request(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Send auth and method parameters in a REST 2.0 JSON body."""
+    requests = mock_http_response(
+        monkeypatch,
+        httpx.Response(200, json={"result": True}),
+    )
+
+    result = await rest_client.call(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="test-token",
+        method="event.bind",
+        version=Bitrix24APIVersion.V2,
+        params={"event": "ONAPPINSTALL"},
+    )
+
+    assert result == {"result": True}
+    assert len(requests) == 1
+    assert str(requests[0].url) == ("https://example.bitrix24.com/rest/event.bind")
+    assert requests[0].method == "POST"
+    assert requests[0].read() == (b'{"event":"ONAPPINSTALL","auth":"test-token"}')
+
+
+@pytest.mark.asyncio
+async def test_call_sends_idempotency_key_for_rest_v3(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Send Idempotency-Key only when explicitly supplied for REST 3.0."""
+    requests = mock_http_response(
+        monkeypatch,
+        httpx.Response(200, json={"result": {"result": True}}),
+    )
+
+    await rest_client.call(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="test-token",
+        method="crm.item.update",
+        version=Bitrix24APIVersion.V3,
+        params={"id": 123, "fields": {"TITLE": "Updated"}},
+        idempotency_key="operation-123",
+    )
+
+    assert requests[0].headers["Idempotency-Key"] == "operation-123"
+
+
+@pytest.mark.asyncio
+async def test_call_rejects_idempotency_key_for_rest_v2(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """Do not send REST 3.0 idempotency headers to REST 2.0."""
+    with pytest.raises(ValueError, match="only by REST API 3.0"):
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+            idempotency_key="operation-123",
+        )
+
+
+@pytest.mark.asyncio
+async def test_call_detects_rest_v2_error(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Parse the legacy REST 2.0 error structure."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            200,
+            json={
+                "error": "ACCESS_DENIED",
+                "error_description": "Access denied",
+            },
+        ),
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+        )
+
+    assert exc_info.value.error_code == "ACCESS_DENIED"
+    assert exc_info.value.description == "Access denied"
+    assert exc_info.value.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_call_detects_rest_v3_error(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Parse the REST 3.0 error structure."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            400,
+            json={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Invalid field value",
+                }
+            },
+        ),
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="crm.item.update",
+            version=Bitrix24APIVersion.V3,
+        )
+
+    assert exc_info.value.error_code == "VALIDATION_ERROR"
+    assert exc_info.value.description == "Invalid field value"
+    assert exc_info.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_call_detects_invalid_json(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Raise a dedicated API error when a successful response is not JSON."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            200,
+            content=b"not-json",
+            headers={"Content-Type": "application/json"},
+        ),
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+        )
+
+    assert exc_info.value.error_code == "INVALID_JSON"
+
+
+@pytest.mark.asyncio
+async def test_call_rejects_non_object_json(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Reject valid JSON values that are not response objects."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(200, json=["unexpected", "list"]),
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+        )
+
+    assert exc_info.value.error_code == "INVALID_RESPONSE"
+
+
+@pytest.mark.asyncio
+async def test_call_detects_http_error_with_non_json_body(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Classify a non-JSON unsuccessful HTTP response as an HTTP error."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            502,
+            content=b"Bad Gateway",
+            headers={"Content-Type": "text/plain"},
+        ),
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+        )
+
+    assert exc_info.value.error_code == "HTTP_ERROR"
+    assert exc_info.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_call_detects_http_transport_error(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Convert connection errors into the shared API exception."""
+    async_client_class = httpx.AsyncClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection failed", request=request)
+
+    transport = httpx.MockTransport(handler)
+
+    def async_client_factory(*, timeout: float) -> httpx.AsyncClient:
+        return async_client_class(transport=transport, timeout=timeout)
+
+    monkeypatch.setattr(
+        client_module.httpx,
+        "AsyncClient",
+        async_client_factory,
+    )
+
+    with pytest.raises(Bitrix24APIError) as exc_info:
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+        )
+
+    assert exc_info.value.error_code == "HTTP_TRANSPORT_ERROR"
+
+
+@pytest.mark.asyncio
+async def test_call_rejects_auth_in_params(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """Prevent request parameters from overriding the OAuth token."""
+    with pytest.raises(ValueError, match="must not contain auth"):
+        await rest_client.call(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="test-token",
+            method="event.get",
+            version=Bitrix24APIVersion.V2,
+            params={"auth": "another-token"},
+        )
