@@ -131,9 +131,3 @@ async def handle_bitrix24_robot(
         status_code=501,
         detail="Robot execution is not implemented yet.",
     )
-
-    # Execution logic will be implemented in the next step.
-    raise HTTPException(
-        status_code=501,
-        detail="Robot execution is not implemented yet.",
-    )
