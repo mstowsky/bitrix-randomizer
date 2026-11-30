@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.schemas.robots import Bitrix24RobotRequest
 
 
@@ -52,6 +53,55 @@ def test_robot_request_parses_payload() -> None:
     assert robot_request.auth.member_id == "member-123"
     assert robot_request.timeout_duration == 30
     assert robot_request.ts == 1696527000
+
+
+def test_robot_request_parses_form_payload() -> None:
+    """A URL-encoded robot request is parsed into the expected schema."""
+    body = (
+        b"workflow_id=workflow123"
+        b"&code=test_robot"
+        b"&document_id[0]=crm"
+        b"&document_id[1]=CCrmDocumentDeal"
+        b"&document_id[2]=DEAL_123"
+        b"&document_type[0]=crm"
+        b"&document_type[1]=CCrmDocumentDeal"
+        b"&document_type[2]=DEAL"
+        b"&event_token=token123"
+        b"&properties[message]=Hello"
+        b"&use_subscription=Y"
+        b"&timeout_duration=30"
+        b"&ts=1790295294"
+        b"&auth[domain]=example.bitrix24.com"
+        b"&auth[member_id]=member123"
+        b"&auth[access_token]=access123"
+        b"&auth[application_token]=application123"
+    )
+
+    payload = parse_robot_form_payload(body)
+    robot_request = Bitrix24RobotRequest.model_validate(payload)
+
+    assert robot_request.workflow_id == "workflow123"
+    assert robot_request.code == "test_robot"
+    assert robot_request.document_id == [
+        "crm",
+        "CCrmDocumentDeal",
+        "DEAL_123",
+    ]
+    assert robot_request.document_type == [
+        "crm",
+        "CCrmDocumentDeal",
+        "DEAL",
+    ]
+    assert robot_request.event_token == "token123"
+    assert robot_request.properties == {"message": "Hello"}
+    assert robot_request.use_subscription == "Y"
+    assert robot_request.timeout_duration == 30
+    assert robot_request.ts == 1790295294
+    assert robot_request.auth is not None
+    assert robot_request.auth.domain == "example.bitrix24.com"
+    assert robot_request.auth.member_id == "member123"
+    assert robot_request.auth.access_token == "access123"
+    assert robot_request.auth.application_token == "application123"
 
 
 def test_robot_request_accepts_missing_optional_fields() -> None:
