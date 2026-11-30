@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.schemas.robots import Bitrix24RobotRequest
 from app.services.robot_service import (
@@ -114,6 +115,24 @@ async def handle_bitrix24_robot(
 
     try:
         deal_id = service.extract_deal_id(robot_request)
+        try:
+            deal = await service.get_deal(
+                portal=portal,
+                deal_id=deal_id,
+                select=["id", "title", "stageId"],
+            )
+        except Bitrix24APIError as exc:
+            logger.exception("Failed to retrieve CRM deal from Bitrix24.")
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to retrieve CRM deal.",
+            ) from exc
+
+        logger.info(
+            "CRM deal successfully retrieved: deal_id=%s, fields=%s",
+            deal.get("id"),
+            list(deal.keys()),
+        )
     except InvalidRobotContext as exc:
         raise HTTPException(
             status_code=422,

@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decrypt_token
 from app.database.models import Portal
+from app.integrations.bitrix24.crm import Bitrix24CRMClient
 from app.schemas.robots import Bitrix24RobotRequest
 from app.services.portal_service import PortalService
 
-from app.integrations.bitrix24.crm import Bitrix24CRMClient
 
 class InvalidRobotApplicationToken(Exception):
     """Raised when an incoming CRM robot request has an invalid token."""
@@ -72,7 +72,6 @@ class Bitrix24RobotService:
             raise InvalidRobotContext
 
         return int(match.group(1))
-
 
     async def get_deal(
         self,

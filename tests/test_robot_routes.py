@@ -1,6 +1,6 @@
 """Tests for Bitrix24 CRM robot endpoints."""
 
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -63,6 +63,19 @@ def test_robot_request_is_validated_and_returns_501(
     robot_service_mock,
 ):
     """A valid request passes authorization and reaches execution placeholder."""
+    portal = Mock()
+    portal.id = "test-portal-id"
+
+    robot_service_mock.validate_request.return_value = portal
+    robot_service_mock.extract_deal_id.return_value = 17
+    robot_service_mock.get_deal = AsyncMock(
+        return_value={
+            "id": 17,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+    )
+
     response = client.post(
         "/robots/bitrix24",
         data=make_robot_payload(),
@@ -93,6 +106,13 @@ def test_robot_request_is_validated_and_returns_501(
     assert robot_request.properties == {"text": "Test value"}
     assert robot_request.auth is not None
     assert robot_request.auth.member_id == "test-member-id"
+
+    robot_service_mock.extract_deal_id.assert_called_once_with(robot_request)
+    robot_service_mock.get_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=17,
+        select=["id", "title", "stageId"],
+    )
 
 
 def test_robot_request_with_invalid_application_token_returns_403(
