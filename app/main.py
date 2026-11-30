@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -10,8 +11,12 @@ from app.api.routes.health import router as health_router
 from app.api.routes.pages import router as pages_router
 from app.api.routes.robots import router as robots_router
 from app.core.config import settings
+from app.core.constants import LOG_LEVEL
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
+
+# Устанавливаем уровень логирования
+logging.getLogger("app").setLevel(LOG_LEVEL)
 
 # Подключаем маршруты приложения.
 app.include_router(health_router)
