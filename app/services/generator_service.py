@@ -1,1 +1,34 @@
-"""generator_service placeholder; implementation is pending."""
+"""Service for generating random values."""
+
+from app.generators.number import generate_number as generate_random_number
+from app.generators.text import generate_text as generate_random_text
+
+
+class GeneratorService:
+    """Provide a unified interface for random value generation."""
+
+    @staticmethod
+    def generate_number(min_value: int, max_value: int) -> int:
+        """Generate a random integer within the inclusive range."""
+        return generate_random_number(
+            min_value=min_value,
+            max_value=max_value,
+        )
+
+    @staticmethod
+    def generate_text(
+        length: int,
+        *,
+        use_russian: bool,
+        use_english: bool,
+        use_digits: bool,
+        case: str,
+    ) -> str:
+        """Generate random text using the selected character groups and case."""
+        return generate_random_text(
+            length=length,
+            use_russian=use_russian,
+            use_english=use_english,
+            use_digits=use_digits,
+            case=case,
+        )
