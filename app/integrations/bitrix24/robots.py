@@ -19,27 +19,19 @@ class Bitrix24RobotClient:
         """Initialize the client."""
         self.timeout = timeout
 
-    async def add_robot(
+    async def _request(
         self,
         client_endpoint: str,
         access_token: str,
-        params: dict[str, object],
-    ) -> bool:
-        """Register a CRM robot using bizproc.robot.add."""
+        method: str,
+        params: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        """Send an authenticated REST request to Bitrix24."""
         if not client_endpoint or not access_token:
             raise ValueError("Bitrix24 endpoint and access token are required.")
 
-        required_fields = ("CODE", "HANDLER", "NAME")
-
-        for field in required_fields:
-            if not params.get(field):
-                raise ValueError(f"Robot parameter {field} is required.")
-
-        if "auth" in params:
-            raise ValueError("Robot parameters must not contain auth.")
-
-        url = f"{client_endpoint.rstrip('/')}/bizproc.robot.add"
-        payload = {**params, "auth": access_token}
+        url = f"{client_endpoint.rstrip('/')}/{method}"
+        payload = {**(params or {}), "auth": access_token}
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(url, json=payload)
@@ -59,6 +51,49 @@ class Bitrix24RobotClient:
             )
 
         response.raise_for_status()
+        return response_data
+
+    async def list_robots(
+        self,
+        client_endpoint: str,
+        access_token: str,
+    ) -> list[str]:
+        """Return codes of robots registered by the application."""
+        response_data = await self._request(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="bizproc.robot.list",
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, list) or not all(isinstance(code, str) for code in result):
+            raise ValueError("Invalid result from Bitrix24 bizproc.robot.list.")
+
+        return result
+
+    async def add_robot(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        params: dict[str, object],
+    ) -> bool:
+        """Register a CRM robot using bizproc.robot.add."""
+        required_fields = ("CODE", "HANDLER", "NAME")
+
+        for field in required_fields:
+            if not params.get(field):
+                raise ValueError(f"Robot parameter {field} is required.")
+
+        if "auth" in params:
+            raise ValueError("Robot parameters must not contain auth.")
+
+        response_data = await self._request(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="bizproc.robot.add",
+            params=params,
+        )
 
         result = response_data.get("result")
 
@@ -66,3 +101,32 @@ class Bitrix24RobotClient:
             raise ValueError("Invalid result from Bitrix24 bizproc.robot.add.")
 
         return result
+
+    async def ensure_robot(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        params: dict[str, object],
+    ) -> bool:
+        """Register a robot only if its code is not already registered."""
+        code = params.get("CODE")
+
+        if not isinstance(code, str) or not code:
+            raise ValueError("Robot parameter CODE is required.")
+
+        if "auth" in params:
+            raise ValueError("Robot parameters must not contain auth.")
+
+        registered_codes = await self.list_robots(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+        )
+
+        if code in registered_codes:
+            return False
+
+        return await self.add_robot(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            params=params,
+        )

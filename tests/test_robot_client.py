@@ -200,3 +200,114 @@ async def test_add_robot_rejects_invalid_json(
                 access_token="access-token",
                 params=robot_params,
             )
+
+
+@pytest.mark.asyncio
+async def test_list_robots_success(robot_client: Bitrix24RobotClient) -> None:
+    """Registered robot codes are returned."""
+    response = MagicMock()
+    response.json.return_value = {"result": ["bitrix_randomizer", "another_robot"]}
+
+    http_client = AsyncMock()
+    http_client.post.return_value = response
+
+    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
+        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
+        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
+
+        result = await robot_client.list_robots(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+        )
+
+    assert result == ["bitrix_randomizer", "another_robot"]
+    http_client.post.assert_awaited_once_with(
+        "https://example.bitrix24.com/rest/bizproc.robot.list",
+        json={"auth": "access-token"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_list_robots_rejects_invalid_result(
+    robot_client: Bitrix24RobotClient,
+) -> None:
+    """An invalid list response is rejected."""
+    response = MagicMock()
+    response.json.return_value = {"result": "bitrix_randomizer"}
+
+    http_client = AsyncMock()
+    http_client.post.return_value = response
+
+    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
+        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
+        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
+
+        with pytest.raises(ValueError, match="bizproc.robot.list"):
+            await robot_client.list_robots(
+                client_endpoint="https://example.bitrix24.com/rest/",
+                access_token="access-token",
+            )
+
+
+@pytest.mark.asyncio
+async def test_ensure_robot_skips_existing_robot(
+    robot_client: Bitrix24RobotClient,
+    robot_params: dict[str, object],
+) -> None:
+    """An already registered robot is not registered again."""
+    with (
+        patch.object(
+            robot_client,
+            "list_robots",
+            new_callable=AsyncMock,
+            return_value=["bitrix_randomizer"],
+        ) as list_robots,
+        patch.object(
+            robot_client,
+            "add_robot",
+            new_callable=AsyncMock,
+        ) as add_robot,
+    ):
+        result = await robot_client.ensure_robot(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            params=robot_params,
+        )
+
+    assert result is False
+    list_robots.assert_awaited_once()
+    add_robot.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ensure_robot_registers_missing_robot(
+    robot_client: Bitrix24RobotClient,
+    robot_params: dict[str, object],
+) -> None:
+    """A missing robot is registered."""
+    with (
+        patch.object(
+            robot_client,
+            "list_robots",
+            new_callable=AsyncMock,
+            return_value=[],
+        ),
+        patch.object(
+            robot_client,
+            "add_robot",
+            new_callable=AsyncMock,
+            return_value=True,
+        ) as add_robot,
+    ):
+        result = await robot_client.ensure_robot(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            params=robot_params,
+        )
+
+    assert result is True
+    add_robot.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        params=robot_params,
+    )
