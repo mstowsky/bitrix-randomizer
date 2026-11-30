@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes.robots import get_db
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
 
 
@@ -215,3 +216,35 @@ def test_robot_request_with_invalid_body_returns_400(
     }
 
     robot_service_mock.validate_request.assert_not_called()
+
+
+def test_robot_request_with_crm_api_error_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A Bitrix24 CRM API error is returned as a gateway error."""
+    portal = Mock()
+    portal.id = "test-portal-id"
+
+    robot_service_mock.validate_request.return_value = portal
+    robot_service_mock.extract_deal_id.return_value = 17
+    robot_service_mock.get_deal = AsyncMock(
+        side_effect=Bitrix24APIError(
+            method="crm.deal.get",
+            error_code="ACCESS_DENIED",
+            description="Access denied",
+            status_code=403,
+        ),
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Failed to retrieve CRM deal.",
+    }
+
+    robot_service_mock.get_deal.assert_awaited_once()
