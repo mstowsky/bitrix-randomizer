@@ -110,3 +110,24 @@ class Bitrix24RobotService:
             client_endpoint=portal.client_endpoint,
             access_token=access_token,
         )
+
+    async def update_deal(
+        self,
+        portal: Portal,
+        deal_id: int,
+        fields: dict[str, object],
+    ) -> bool:
+        """Update deal fields using the portal's stored OAuth credentials."""
+        if not portal.client_endpoint:
+            raise ValueError("Portal REST endpoint is not configured.")
+
+        access_token = await self.portal_service.get_valid_access_token(
+            portal.id,
+        )
+
+        return await self.crm_client.update_deal(
+            client_endpoint=portal.client_endpoint,
+            access_token=access_token,
+            deal_id=deal_id,
+            fields=fields,
+        )

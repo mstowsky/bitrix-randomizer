@@ -336,3 +336,64 @@ async def test_list_deal_custom_fields_rejects_missing_client_endpoint(
 
     robot_service.portal_service.get_valid_access_token.assert_not_called()
     robot_service.crm_client.list_deal_custom_fields.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_deal_uses_portal_credentials(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A deal is updated using the portal's stored OAuth credentials."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    fields = {
+        "UF_CRM_1795431961": 42,
+    }
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        return_value="stored-access-token",
+    )
+    robot_service.crm_client.update_deal = AsyncMock(
+        return_value=True,
+    )
+
+    result = await robot_service.update_deal(
+        portal=portal,
+        deal_id=17,
+        fields=fields,
+    )
+
+    assert result is True
+
+    robot_service.portal_service.get_valid_access_token.assert_awaited_once_with(
+        "portal-id",
+    )
+    robot_service.crm_client.update_deal.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="stored-access-token",
+        deal_id=17,
+        fields=fields,
+    )
+
+
+@pytest.mark.asyncio
+async def test_update_deal_rejects_missing_client_endpoint(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A portal without a REST endpoint cannot update a deal."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = None
+
+    robot_service.crm_client.update_deal = AsyncMock()
+
+    with pytest.raises(ValueError, match="REST endpoint"):
+        await robot_service.update_deal(
+            portal=portal,
+            deal_id=17,
+            fields={"UF_CRM_1795431961": 42},
+        )
+
+    robot_service.portal_service.get_valid_access_token.assert_not_called()
+    robot_service.crm_client.update_deal.assert_not_awaited()
