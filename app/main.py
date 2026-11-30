@@ -15,8 +15,8 @@ from app.core.constants import LOG_LEVEL
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
 
-# Устанавливаем уровень логирования
-logging.getLogger("app").setLevel(LOG_LEVEL)
+# Настраиваем вывод логов приложения.
+logging.basicConfig(level=LOG_LEVEL)
 
 # Подключаем маршруты приложения.
 app.include_router(health_router)
