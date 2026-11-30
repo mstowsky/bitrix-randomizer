@@ -39,6 +39,11 @@ def robot_service_mock(monkeypatch):
 
     monkeypatch.setattr(
         "app.api.routes.robots.GeneratorService.generate_number",
+        lambda self, min_value, max_value: TEST_GENERATED_NUMBER,
+    )
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.GeneratorService.generate_text",
         lambda self, length, **kwargs: TEST_GENERATED_TEXT,
     )
 

@@ -223,12 +223,6 @@ async def handle_bitrix24_robot(
             detail="Unsupported generator type.",
         )
 
-    logger.info(
-        "Generated random number: deal_id=%s, value=%s",
-        deal_id,
-        generated_value,
-    )
-
     try:
         updated = await service.update_deal(
             portal=portal,
