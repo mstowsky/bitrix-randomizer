@@ -7,6 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes.events import get_db
+from app.core.constants import (
+    BITRIX24_ROBOT_CODE,
+    BITRIX24_ROBOT_DESCRIPTION,
+    BITRIX24_ROBOT_NAME,
+)
 from app.main import app
 from app.services.event_service import InvalidApplicationToken
 
@@ -131,10 +136,10 @@ def test_install_event_returns_200(client, installation_mocks):
         client_endpoint="https://test.bitrix24.ru/rest/",
         access_token="test-access-token",
         params={
-            "CODE": "bitrix_randomizer",
+            "CODE": BITRIX24_ROBOT_CODE,
             "HANDLER": "https://example.com/robots/bitrix24",
-            "NAME": "Рандомайзер данных",
-            "DESCRIPTION": "Генерация случайных значений для сделок",
+            "NAME": BITRIX24_ROBOT_NAME,
+            "DESCRIPTION": BITRIX24_ROBOT_DESCRIPTION,
             "DOCUMENT_TYPE": [
                 "crm",
                 "CCrmDocumentDeal",

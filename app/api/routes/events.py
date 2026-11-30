@@ -10,6 +10,11 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.constants import (
+    BITRIX24_ROBOT_CODE,
+    BITRIX24_ROBOT_DESCRIPTION,
+    BITRIX24_ROBOT_NAME,
+)
 from app.database.database import get_db
 from app.integrations.bitrix24.events import (
     Bitrix24EventAPIError,
@@ -164,10 +169,10 @@ async def handle_bitrix24_event(
                 client_endpoint=event.auth.client_endpoint,
                 access_token=event.auth.access_token,
                 params={
-                    "CODE": "bitrix_randomizer",
+                    "CODE": BITRIX24_ROBOT_CODE,
                     "HANDLER": settings.bitrix24_robot_handler_url,
-                    "NAME": "Рандомайзер данных",
-                    "DESCRIPTION": "Генерация случайных значений для сделок",
+                    "NAME": BITRIX24_ROBOT_NAME,
+                    "DESCRIPTION": BITRIX24_ROBOT_DESCRIPTION,
                     "DOCUMENT_TYPE": [
                         "crm",
                         "CCrmDocumentDeal",
