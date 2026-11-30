@@ -1,0 +1,102 @@
+"""Tests for Bitrix24 CRM robot payload parsing."""
+
+import pytest
+
+from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
+
+
+def test_parse_indexed_arrays() -> None:
+    body = (
+        b"document_id[0]=crm"
+        b"&document_id[1]=CCrmDocumentDeal"
+        b"&document_id[2]=DEAL_123"
+        b"&document_type[0]=crm"
+        b"&document_type[1]=CCrmDocumentDeal"
+        b"&document_type[2]=DEAL"
+    )
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {
+        "document_id": ["crm", "CCrmDocumentDeal", "DEAL_123"],
+        "document_type": ["crm", "CCrmDocumentDeal", "DEAL"],
+    }
+
+
+def test_parse_nested_fields() -> None:
+    body = b"auth[member_id]=member123&auth[domain]=example.bitrix24.com&properties[DEAL_ID]=123"
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {
+        "auth": {
+            "member_id": "member123",
+            "domain": "example.bitrix24.com",
+        },
+        "properties": {
+            "DEAL_ID": "123",
+        },
+    }
+
+
+def test_parse_url_encoded_values() -> None:
+    body = b"auth[domain]=example.com&properties[NAME]=John%20Doe"
+
+    result = parse_robot_form_payload(body)
+
+    assert result["properties"]["NAME"] == "John Doe"
+
+
+def test_parse_sparse_array_indexes() -> None:
+    body = b"items[0]=first&items[2]=third"
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {
+        "items": ["first", None, "third"],
+    }
+
+
+def test_parse_empty_values() -> None:
+    body = b"auth[member_id]="
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {"auth": {"member_id": ""}}
+
+
+def test_parse_plain_fields() -> None:
+    body = b"workflow_id=workflow123&code=my_robot"
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {
+        "workflow_id": "workflow123",
+        "code": "my_robot",
+    }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"auth[member_id]invalid=value",
+        b"items[0][name=value",
+        b"items[0]=first&items[name]=second",
+        b"items[0][name]=first&items[0][name][nested]=second",
+    ],
+)
+def test_reject_invalid_or_conflicting_fields(body: bytes) -> None:
+    with pytest.raises(ValueError):
+        parse_robot_form_payload(body)
+
+
+def test_parse_nested_indexed_array() -> None:
+    body = b"items[name][0]=value&items[name][1]=second"
+
+    result = parse_robot_form_payload(body)
+
+    assert result == {
+        "items": {
+            "name": ["value", "second"],
+        },
+    }
