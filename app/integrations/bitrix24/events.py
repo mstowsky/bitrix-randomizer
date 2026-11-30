@@ -1,22 +1,20 @@
 """REST API client for Bitrix24 event subscriptions."""
 
-import httpx
+from app.integrations.bitrix24.client import (
+    Bitrix24APIError,
+    Bitrix24APIVersion,
+    Bitrix24RESTClient,
+)
 
-
-class Bitrix24EventAPIError(Exception):
-    """Error returned by the Bitrix24 REST API."""
-
-    def __init__(self, error: str, description: str) -> None:
-        self.error = error
-        self.description = description
-        super().__init__(f"Bitrix24 API error: {error}")
+# Keep the old exception name available for backward compatibility.
+Bitrix24EventAPIError = Bitrix24APIError
 
 
 class Bitrix24EventClient:
     """Client for managing Bitrix24 event subscriptions."""
 
     def __init__(self, timeout: float = 15.0) -> None:
-        self.timeout = timeout
+        self.rest_client = Bitrix24RESTClient(timeout=timeout)
 
     async def get_event_handlers(
         self,
@@ -31,7 +29,7 @@ class Bitrix24EventClient:
         )
 
         result = response_data.get("result")
-        if not isinstance(result, list):
+        if not isinstance(result, list) or not all(isinstance(item, dict) for item in result):
             raise ValueError("Invalid response from Bitrix24 event.get.")
 
         return result
@@ -93,34 +91,13 @@ class Bitrix24EventClient:
         client_endpoint: str,
         method: str,
         access_token: str,
-        params: dict[str, str] | None = None,
+        params: dict[str, object] | None = None,
     ) -> dict[str, object]:
-        """Send an authenticated REST request to Bitrix24."""
-        if not client_endpoint or not access_token:
-            raise ValueError("Bitrix24 endpoint and access token are required.")
-
-        url = f"{client_endpoint.rstrip('/')}/{method}"
-        payload: dict[str, str] = {"auth": access_token}
-
-        if params:
-            payload.update(params)
-
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(url, json=payload)
-
-        try:
-            response_data = response.json()
-        except ValueError as exc:
-            raise ValueError("Invalid JSON response from Bitrix24.") from exc
-
-        if not isinstance(response_data, dict):
-            raise ValueError("Invalid response from Bitrix24.")
-
-        if response_data.get("error"):
-            raise Bitrix24EventAPIError(
-                error=str(response_data["error"]),
-                description=str(response_data.get("error_description", "")),
-            )
-
-        response.raise_for_status()
-        return response_data
+        """Send a REST 2.0 request through the shared HTTP client."""
+        return await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method=method,
+            version=Bitrix24APIVersion.V2,
+            params=params,
+        )

@@ -12,6 +12,7 @@ from app.core.constants import (
     BITRIX24_ROBOT_DESCRIPTION,
     BITRIX24_ROBOT_NAME,
 )
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
 from app.services.event_service import InvalidApplicationToken
 
@@ -342,12 +343,13 @@ def test_install_event_bitrix_api_error_returns_502(
     installation_mocks,
 ):
     """A Bitrix24 REST error during uninstall-handler registration returns 502."""
-    from app.integrations.bitrix24.events import Bitrix24EventAPIError
 
     service, _, ensure_handler = installation_mocks
-    ensure_handler.side_effect = Bitrix24EventAPIError(
-        "ERROR_EVENT_NOT_FOUND",
-        "Event not found",
+    ensure_handler.side_effect = Bitrix24APIError(
+        method="event.bind",
+        error_code="ERROR_EVENT_NOT_FOUND",
+        description="Event not found",
+        status_code=200,
     )
 
     response = client.post(
@@ -467,8 +469,10 @@ def test_install_event_robot_api_error_returns_502(
 
     service, _, _ = installation_mocks
     service.robot_registration_mock.side_effect = Bitrix24RobotAPIError(
-        "ERROR_ACTIVITY_ADD_FAILURE",
-        "Robot registration failed",
+        method="bizproc.robot.add",
+        error_code="ERROR_ACTIVITY_ADD_FAILURE",
+        description="Robot registration failed",
+        status_code=200,
     )
 
     response = client.post(

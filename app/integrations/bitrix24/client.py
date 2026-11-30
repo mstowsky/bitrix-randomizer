@@ -1,1 +1,184 @@
-"""client placeholder; implementation is pending."""
+"""Shared HTTP transport for the Bitrix24 REST API."""
+
+from enum import StrEnum
+
+import httpx
+
+
+class Bitrix24APIVersion(StrEnum):
+    """Supported Bitrix24 REST API versions."""
+
+    V2 = "v2"
+    V3 = "v3"
+
+
+class Bitrix24APIError(Exception):
+    """Error raised when a Bitrix24 REST request fails."""
+
+    def __init__(
+        self,
+        *,
+        method: str,
+        error_code: str,
+        description: str,
+        status_code: int | None = None,
+    ) -> None:
+        self.method = method
+        self.error_code = error_code
+        self.description = description
+        self.status_code = status_code
+
+        message = f"Bitrix24 API error in {method}: {error_code}"
+        if description:
+            message += f" — {description}"
+        if status_code is not None:
+            message += f" (HTTP {status_code})"
+
+        super().__init__(message)
+
+
+class Bitrix24RESTClient:
+    """Shared HTTP client for Bitrix24 REST API versions 2.0 and 3.0."""
+
+    def __init__(self, timeout: float = 15.0) -> None:
+        if timeout <= 0:
+            raise ValueError("Timeout must be greater than zero.")
+
+        self.timeout = timeout
+
+    @staticmethod
+    def _build_url(
+        client_endpoint: str,
+        method: str,
+        version: Bitrix24APIVersion,
+    ) -> str:
+        """Build a REST method URL for the selected API version."""
+        if not client_endpoint:
+            raise ValueError("Bitrix24 client endpoint is required.")
+
+        if not method:
+            raise ValueError("Bitrix24 REST method is required.")
+
+        endpoint = client_endpoint.rstrip("/")
+
+        if version == Bitrix24APIVersion.V2:
+            return f"{endpoint}/{method}"
+
+        if endpoint.endswith("/rest"):
+            endpoint = endpoint[:-5]
+
+        return f"{endpoint}/rest/api/{method}"
+
+    @staticmethod
+    def _raise_for_api_error(
+        *,
+        method: str,
+        response_data: dict[str, object],
+        status_code: int,
+    ) -> None:
+        """Detect REST errors returned by either API version."""
+        error = response_data.get("error")
+
+        if not error:
+            return
+
+        if isinstance(error, dict):
+            error_code = str(error.get("code", "BITRIX_API_ERROR"))
+            description = str(error.get("message", ""))
+        else:
+            error_code = str(error)
+            description = str(response_data.get("error_description", ""))
+
+        raise Bitrix24APIError(
+            method=method,
+            error_code=error_code,
+            description=description,
+            status_code=status_code,
+        )
+
+    async def call(
+        self,
+        *,
+        client_endpoint: str,
+        access_token: str,
+        method: str,
+        version: Bitrix24APIVersion,
+        params: dict[str, object] | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, object]:
+        """Send an authenticated REST request and return its JSON object."""
+        if not access_token:
+            raise ValueError("Bitrix24 access token is required.")
+
+        if params and "auth" in params:
+            raise ValueError("Request parameters must not contain auth.")
+
+        url = self._build_url(client_endpoint, method, version)
+
+        payload: dict[str, object] = dict(params or {})
+        payload["auth"] = access_token
+
+        headers = {"Accept": "application/json"}
+
+        if idempotency_key:
+            if version != Bitrix24APIVersion.V3:
+                raise ValueError("Idempotency-Key is supported only by REST API 3.0.")
+            headers["Idempotency-Key"] = idempotency_key
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    url,
+                    json=payload,
+                    headers=headers,
+                )
+        except httpx.HTTPError as exc:
+            raise Bitrix24APIError(
+                method=method,
+                error_code="HTTP_TRANSPORT_ERROR",
+                description=str(exc),
+            ) from exc
+
+        try:
+            response_data = response.json()
+        except ValueError as exc:
+            if not response.is_success:
+                raise Bitrix24APIError(
+                    method=method,
+                    error_code="HTTP_ERROR",
+                    description="Bitrix24 returned an unsuccessful HTTP status.",
+                    status_code=response.status_code,
+                ) from exc
+
+            raise Bitrix24APIError(
+                method=method,
+                error_code="INVALID_JSON",
+                description="Bitrix24 returned an invalid JSON response.",
+                status_code=response.status_code,
+            ) from exc
+
+        if not isinstance(response_data, dict):
+            raise Bitrix24APIError(
+                method=method,
+                error_code="INVALID_RESPONSE",
+                description="Bitrix24 response must be a JSON object.",
+                status_code=response.status_code,
+            )
+
+        self._raise_for_api_error(
+            method=method,
+            response_data=response_data,
+            status_code=response.status_code,
+        )
+
+        try:
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise Bitrix24APIError(
+                method=method,
+                error_code="HTTP_ERROR",
+                description="Bitrix24 returned an unsuccessful HTTP status.",
+                status_code=response.status_code,
+            ) from exc
+
+        return response_data
