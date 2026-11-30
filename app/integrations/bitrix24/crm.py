@@ -50,6 +50,45 @@ class Bitrix24CRMClient:
 
         return deal
 
+    async def list_deal_custom_fields(
+        self,
+        client_endpoint: str,
+        access_token: str,
+    ) -> list[dict[str, object]]:
+        """Retrieve custom fields configured for CRM deals."""
+        response_data = await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="crm.deal.field.custom.list",
+            version=Bitrix24APIVersion.V3,
+            params={
+                "select": [
+                    "id",
+                    "name",
+                    "userTypeId",
+                    "editFormLabel",
+                ],
+                "order": {
+                    "name": "asc",
+                },
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, dict):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.field.custom.list.")
+
+        items = result.get("items")
+
+        if not isinstance(items, list):
+            raise ValueError("Invalid custom fields list from Bitrix24.")
+
+        if not all(isinstance(item, dict) for item in items):
+            raise ValueError("Invalid custom field item from Bitrix24.")
+
+        return items
+
     async def update_deal(
         self,
         client_endpoint: str,
