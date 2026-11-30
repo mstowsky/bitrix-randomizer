@@ -1,6 +1,10 @@
 """REST API client for Bitrix24 CRM robot registration."""
 
+import logging
+
 import httpx
+
+logger = logging.getLogger(__name__)
 
 
 class Bitrix24RobotAPIError(Exception):
@@ -45,9 +49,19 @@ class Bitrix24RobotClient:
             raise ValueError("Invalid response from Bitrix24.")
 
         if response_data.get("error"):
+            error = str(response_data["error"])
+            description = str(response_data.get("error_description", ""))
+
+            logger.error(
+                "Bitrix24 REST method %s failed: %s — %s",
+                method,
+                error,
+                description,
+            )
+
             raise Bitrix24RobotAPIError(
-                error=str(response_data["error"]),
-                description=str(response_data.get("error_description", "")),
+                error=error,
+                description=description,
             )
 
         response.raise_for_status()
@@ -69,6 +83,11 @@ class Bitrix24RobotClient:
 
         if not isinstance(result, list) or not all(isinstance(code, str) for code in result):
             raise ValueError("Invalid result from Bitrix24 bizproc.robot.list.")
+
+        logger.info(
+            "Bitrix24 bizproc.robot.list returned robot codes: %s",
+            result,
+        )
 
         return result
 
@@ -100,6 +119,11 @@ class Bitrix24RobotClient:
         if not isinstance(result, bool):
             raise ValueError("Invalid result from Bitrix24 bizproc.robot.add.")
 
+        logger.info(
+            "Bitrix24 bizproc.robot.add returned result: %s",
+            result,
+        )
+
         return result
 
     async def ensure_robot(
@@ -123,7 +147,16 @@ class Bitrix24RobotClient:
         )
 
         if code in registered_codes:
+            logger.info(
+                "Bitrix24 robot %s is already registered; registration skipped.",
+                code,
+            )
             return False
+
+        logger.info(
+            "Bitrix24 robot %s is not registered; starting registration.",
+            code,
+        )
 
         return await self.add_robot(
             client_endpoint=client_endpoint,
