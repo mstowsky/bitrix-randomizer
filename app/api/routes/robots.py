@@ -1,5 +1,8 @@
 """Bitrix24 CRM robot endpoints."""
 
+import logging
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -15,6 +18,36 @@ from app.services.robot_service import (
 router = APIRouter()
 
 DB_DEPENDENCY = Depends(get_db)
+
+logger = logging.getLogger(__name__)
+
+SENSITIVE_KEYWORDS = (
+    "token",
+    "secret",
+    "password",
+    "authorization",
+    "credential",
+    "api_key",
+    "cookie",
+)
+
+
+def redact_sensitive_values(value: Any) -> Any:
+    """Recursively redact sensitive values in a payload."""
+    if isinstance(value, dict):
+        return {
+            key: (
+                "***REDACTED***"
+                if any(keyword in str(key).lower() for keyword in SENSITIVE_KEYWORDS)
+                else redact_sensitive_values(item)
+            )
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return [redact_sensitive_values(item) for item in value]
+
+    return value
 
 
 @router.post("/robots/bitrix24", tags=["robots"])
@@ -34,6 +67,10 @@ async def handle_bitrix24_robot(
 
     try:
         payload = parse_robot_form_payload(await request.body())
+        logger.info(
+            "Received Bitrix24 CRM robot payload: %s",
+            redact_sensitive_values(payload),
+        )
     except (UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(
             status_code=400,
