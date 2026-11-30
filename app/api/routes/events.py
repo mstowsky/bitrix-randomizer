@@ -16,8 +16,8 @@ from app.core.constants import (
     BITRIX24_ROBOT_NAME,
 )
 from app.database.database import get_db
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.events import (
-    Bitrix24EventAPIError,
     Bitrix24EventClient,
 )
 from app.integrations.bitrix24.oauth import (
@@ -26,7 +26,6 @@ from app.integrations.bitrix24.oauth import (
     Bitrix24OAuthError,
 )
 from app.integrations.bitrix24.robots import (
-    Bitrix24RobotAPIError,
     Bitrix24RobotClient,
 )
 from app.schemas.events import AppInstallEvent, AppUninstallEvent
@@ -203,16 +202,15 @@ async def handle_bitrix24_event(
             raise HTTPException(status_code=403, detail="Forbidden") from exc
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Bitrix24EventAPIError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail="Failed to register Bitrix24 event handler.",
-        ) from exc
+    except Bitrix24APIError as exc:
+        if exc.method.startswith("bizproc.robot."):
+            detail = "Failed to register Bitrix24 CRM robot."
+        else:
+            detail = "Failed to register Bitrix24 event handler."
 
-    except Bitrix24RobotAPIError as exc:
         raise HTTPException(
             status_code=502,
-            detail="Failed to register Bitrix24 CRM robot.",
+            detail=detail,
         ) from exc
 
     except httpx.HTTPError as exc:

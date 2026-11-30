@@ -2,18 +2,16 @@
 
 import logging
 
-import httpx
+from app.integrations.bitrix24.client import (
+    Bitrix24APIError,
+    Bitrix24APIVersion,
+    Bitrix24RESTClient,
+)
 
 logger = logging.getLogger(__name__)
 
-
-class Bitrix24RobotAPIError(Exception):
-    """Error returned by the Bitrix24 REST API."""
-
-    def __init__(self, error: str, description: str) -> None:
-        self.error = error
-        self.description = description
-        super().__init__(f"Bitrix24 API error: {error}")
+# Keep the old exception name available for backward compatibility.
+Bitrix24RobotAPIError = Bitrix24APIError
 
 
 class Bitrix24RobotClient:
@@ -34,7 +32,7 @@ class Bitrix24RobotClient:
 
     def __init__(self, timeout: float = 15.0) -> None:
         """Initialize the client."""
-        self.timeout = timeout
+        self.rest_client = Bitrix24RESTClient(timeout=timeout)
 
     async def _request(
         self,
@@ -43,42 +41,14 @@ class Bitrix24RobotClient:
         method: str,
         params: dict[str, object] | None = None,
     ) -> dict[str, object]:
-        """Send an authenticated REST request to Bitrix24."""
-        if not client_endpoint or not access_token:
-            raise ValueError("Bitrix24 endpoint and access token are required.")
-
-        url = f"{client_endpoint.rstrip('/')}/{method}"
-        payload = {**(params or {}), "auth": access_token}
-
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(url, json=payload)
-
-        try:
-            response_data = response.json()
-        except ValueError as exc:
-            raise ValueError("Invalid JSON response from Bitrix24.") from exc
-
-        if not isinstance(response_data, dict):
-            raise ValueError("Invalid response from Bitrix24.")
-
-        if response_data.get("error"):
-            error = str(response_data["error"])
-            description = str(response_data.get("error_description", ""))
-
-            logger.error(
-                "Bitrix24 REST method %s failed: %s — %s",
-                method,
-                error,
-                description,
-            )
-
-            raise Bitrix24RobotAPIError(
-                error=error,
-                description=description,
-            )
-
-        response.raise_for_status()
-        return response_data
+        """Send a REST 2.0 request through the shared HTTP client."""
+        return await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method=method,
+            version=Bitrix24APIVersion.V2,
+            params=params,
+        )
 
     async def list_robots(
         self,

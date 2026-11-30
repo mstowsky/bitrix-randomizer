@@ -469,8 +469,10 @@ def test_install_event_robot_api_error_returns_502(
 
     service, _, _ = installation_mocks
     service.robot_registration_mock.side_effect = Bitrix24RobotAPIError(
-        "ERROR_ACTIVITY_ADD_FAILURE",
-        "Robot registration failed",
+        method="bizproc.robot.add",
+        error_code="ERROR_ACTIVITY_ADD_FAILURE",
+        description="Robot registration failed",
+        status_code=200,
     )
 
     response = client.post(

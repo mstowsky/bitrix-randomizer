@@ -1,9 +1,13 @@
 """Tests for the Bitrix24 CRM robot API client."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.integrations.bitrix24.client import (
+    Bitrix24APIError,
+    Bitrix24APIVersion,
+)
 from app.integrations.bitrix24.robots import (
     Bitrix24RobotAPIError,
     Bitrix24RobotClient,
@@ -39,32 +43,22 @@ async def test_add_robot_success(
     robot_params: dict[str, object],
 ) -> None:
     """A successfully registered robot returns True."""
-    response = MagicMock()
-    response.json.return_value = {"result": True}
+    robot_client.rest_client.call = AsyncMock(return_value={"result": True})
 
-    http_client = AsyncMock()
-    http_client.post.return_value = response
-
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
-
-        result = await robot_client.add_robot(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-            params=robot_params,
-        )
+    result = await robot_client.add_robot(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        params=robot_params,
+    )
 
     assert result is True
-
-    http_client.post.assert_awaited_once_with(
-        "https://example.bitrix24.com/rest/bizproc.robot.add",
-        json={
-            **robot_params,
-            "auth": "access-token",
-        },
+    robot_client.rest_client.call.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="bizproc.robot.add",
+        version=Bitrix24APIVersion.V2,
+        params=robot_params,
     )
-    response.raise_for_status.assert_called_once()
 
 
 @pytest.mark.asyncio
@@ -72,28 +66,23 @@ async def test_add_robot_api_error(
     robot_client: Bitrix24RobotClient,
     robot_params: dict[str, object],
 ) -> None:
-    """A Bitrix24 API error raises a dedicated exception."""
-    response = MagicMock()
-    response.json.return_value = {
-        "error": "ERROR_ACTIVITY_ALREADY_INSTALLED",
-        "error_description": "Robot already installed",
-    }
+    """A Bitrix24 API error is propagated."""
+    error = Bitrix24APIError(
+        method="bizproc.robot.add",
+        error_code="ERROR_ACTIVITY_ALREADY_INSTALLED",
+        description="Robot already installed",
+        status_code=200,
+    )
+    robot_client.rest_client.call = AsyncMock(side_effect=error)
 
-    http_client = AsyncMock()
-    http_client.post.return_value = response
+    with pytest.raises(Bitrix24RobotAPIError) as exc_info:
+        await robot_client.add_robot(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            params=robot_params,
+        )
 
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
-
-        with pytest.raises(Bitrix24RobotAPIError) as exc_info:
-            await robot_client.add_robot(
-                client_endpoint="https://example.bitrix24.com/rest/",
-                access_token="access-token",
-                params=robot_params,
-            )
-
-    assert exc_info.value.error == "ERROR_ACTIVITY_ALREADY_INSTALLED"
+    assert exc_info.value.error_code == "ERROR_ACTIVITY_ALREADY_INSTALLED"
     assert exc_info.value.description == "Robot already installed"
 
 
@@ -155,75 +144,42 @@ async def test_add_robot_rejects_auth_in_params(
 
 
 @pytest.mark.asyncio
-async def test_add_robot_rejects_invalid_response(
+async def test_add_robot_rejects_invalid_result(
     robot_client: Bitrix24RobotClient,
     robot_params: dict[str, object],
 ) -> None:
-    """An invalid Bitrix24 response is rejected."""
-    response = MagicMock()
-    response.json.return_value = {"result": "true"}
+    """An invalid result from Bitrix24 is rejected."""
+    robot_client.rest_client.call = AsyncMock(
+        return_value={"result": "true"},
+    )
 
-    http_client = AsyncMock()
-    http_client.post.return_value = response
-
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
-
-        with pytest.raises(ValueError, match="Invalid result"):
-            await robot_client.add_robot(
-                client_endpoint="https://example.bitrix24.com/rest/",
-                access_token="access-token",
-                params=robot_params,
-            )
-
-
-@pytest.mark.asyncio
-async def test_add_robot_rejects_invalid_json(
-    robot_client: Bitrix24RobotClient,
-    robot_params: dict[str, object],
-) -> None:
-    """An invalid JSON response is rejected."""
-    response = MagicMock()
-    response.json.side_effect = ValueError("Invalid JSON")
-
-    http_client = AsyncMock()
-    http_client.post.return_value = response
-
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
-
-        with pytest.raises(ValueError, match="Invalid JSON"):
-            await robot_client.add_robot(
-                client_endpoint="https://example.bitrix24.com/rest/",
-                access_token="access-token",
-                params=robot_params,
-            )
+    with pytest.raises(ValueError, match="Invalid result"):
+        await robot_client.add_robot(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            params=robot_params,
+        )
 
 
 @pytest.mark.asyncio
 async def test_list_robots_success(robot_client: Bitrix24RobotClient) -> None:
     """Registered robot codes are returned."""
-    response = MagicMock()
-    response.json.return_value = {"result": ["bitrix_randomizer", "another_robot"]}
+    robot_client.rest_client.call = AsyncMock(
+        return_value={"result": ["bitrix_randomizer", "another_robot"]},
+    )
 
-    http_client = AsyncMock()
-    http_client.post.return_value = response
-
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
-
-        result = await robot_client.list_robots(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-        )
+    result = await robot_client.list_robots(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+    )
 
     assert result == ["bitrix_randomizer", "another_robot"]
-    http_client.post.assert_awaited_once_with(
-        "https://example.bitrix24.com/rest/bizproc.robot.list",
-        json={"auth": "access-token"},
+    robot_client.rest_client.call.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="bizproc.robot.list",
+        version=Bitrix24APIVersion.V2,
+        params=None,
     )
 
 
@@ -232,21 +188,60 @@ async def test_list_robots_rejects_invalid_result(
     robot_client: Bitrix24RobotClient,
 ) -> None:
     """An invalid list response is rejected."""
-    response = MagicMock()
-    response.json.return_value = {"result": "bitrix_randomizer"}
+    robot_client.rest_client.call = AsyncMock(
+        return_value={"result": "bitrix_randomizer"},
+    )
 
-    http_client = AsyncMock()
-    http_client.post.return_value = response
+    with pytest.raises(ValueError, match="bizproc.robot.list"):
+        await robot_client.list_robots(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+        )
 
-    with patch("app.integrations.bitrix24.robots.httpx.AsyncClient") as client_class:
-        client_class.return_value.__aenter__ = AsyncMock(return_value=http_client)
-        client_class.return_value.__aexit__ = AsyncMock(return_value=None)
 
-        with pytest.raises(ValueError, match="bizproc.robot.list"):
-            await robot_client.list_robots(
-                client_endpoint="https://example.bitrix24.com/rest/",
-                access_token="access-token",
-            )
+@pytest.mark.asyncio
+async def test_update_robot_success(
+    robot_client: Bitrix24RobotClient,
+) -> None:
+    """An existing robot is updated using the expected REST parameters."""
+    fields = {
+        "HANDLER": "https://example.com/robots/bitrix24",
+        "NAME": "Updated robot name",
+    }
+    robot_client.rest_client.call = AsyncMock(return_value={"result": True})
+
+    result = await robot_client.update_robot(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        code="bitrix_randomizer",
+        fields=fields,
+    )
+
+    assert result is True
+    robot_client.rest_client.call.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="bizproc.robot.update",
+        version=Bitrix24APIVersion.V2,
+        params={
+            "CODE": "bitrix_randomizer",
+            "FIELDS": fields,
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_update_robot_rejects_unsupported_fields(
+    robot_client: Bitrix24RobotClient,
+) -> None:
+    """Fields that could replace complete property sets are rejected."""
+    with pytest.raises(ValueError, match="Unsupported robot update fields"):
+        await robot_client.update_robot(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            code="bitrix_randomizer",
+            fields={"PROPERTIES": []},
+        )
 
 
 @pytest.mark.asyncio
