@@ -1,0 +1,83 @@
+"""REST API 3.0 client for Bitrix24 CRM deals."""
+
+from app.integrations.bitrix24.client import (
+    Bitrix24APIVersion,
+    Bitrix24RESTClient,
+)
+
+
+class Bitrix24CRMClient:
+    """Client for reading and updating Bitrix24 CRM deals."""
+
+    def __init__(self, timeout: float = 15.0) -> None:
+        """Initialize the CRM client."""
+        self.rest_client = Bitrix24RESTClient(timeout=timeout)
+
+    async def get_deal(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        deal_id: int,
+        select: list[str],
+    ) -> dict[str, object]:
+        """Retrieve a deal and the explicitly requested fields."""
+        if deal_id <= 0:
+            raise ValueError("Deal ID must be greater than zero.")
+
+        if not select:
+            raise ValueError("At least one deal field must be selected.")
+
+        response_data = await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="crm.deal.get",
+            version=Bitrix24APIVersion.V3,
+            params={
+                "id": deal_id,
+                "select": select,
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, dict):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.get.")
+
+        deal = result.get("item")
+
+        if not isinstance(deal, dict):
+            raise ValueError("Invalid deal item from Bitrix24 crm.deal.get.")
+
+        return deal
+
+    async def update_deal(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        deal_id: int,
+        fields: dict[str, object],
+    ) -> bool:
+        """Update selected fields of an existing deal."""
+        if deal_id <= 0:
+            raise ValueError("Deal ID must be greater than zero.")
+
+        if not fields:
+            raise ValueError("Deal fields are required for update.")
+
+        response_data = await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="crm.deal.update",
+            version=Bitrix24APIVersion.V3,
+            params={
+                "id": deal_id,
+                "fields": fields,
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, bool):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.update.")
+
+        return result
