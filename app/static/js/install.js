@@ -1,11 +1,8 @@
 /**
- * Installation wizard entry point.
- * Registers application event handlers and completes installation.
+ * Application installation wizard.
+ * Registers Bitrix24 event handlers and completes installation.
  */
 
-// The script is loaded at the end of the HTML body, so the status element
-// is already available. Register BX24.install immediately, before the
-// Bitrix24 JavaScript library completes its initialization.
 const statusElement = document.getElementById("installation-status");
 
 if (!statusElement) {
@@ -17,7 +14,6 @@ if (!statusElement) {
 } else {
     let installationFinished = false;
 
-    // Complete the installation callback only once.
     function finishInstallation() {
         if (installationFinished) {
             return;
@@ -27,7 +23,6 @@ if (!statusElement) {
         BX24.installFinish();
     }
 
-    // Build the absolute URL of the application event handler.
     function getEventHandlerUrl() {
         const applicationPath = window.location.pathname.replace(
             /\/install\/?$/,
@@ -40,7 +35,6 @@ if (!statusElement) {
         ).toString();
     }
 
-    // Call a Bitrix24 REST method and return its result as a Promise.
     function callBitrixMethod(method, params) {
         return new Promise(function (resolve, reject) {
             BX24.callMethod(method, params, function (result) {
@@ -58,7 +52,6 @@ if (!statusElement) {
         });
     }
 
-    // Register an event handler only if it does not exist yet.
     async function ensureEventHandler(eventName, handlerUrl) {
         const handlers = await callBitrixMethod("event.get", {});
 
@@ -85,8 +78,8 @@ if (!statusElement) {
         }
     }
 
-    // Register the first-launch callback immediately.
-    BX24.install(async function () {
+    // Wait until Bitrix24 SDK receives authorization and portal data.
+    BX24.init(async function () {
         try {
             statusElement.textContent =
                 "Регистрация обработчиков событий Bitrix24...";
@@ -98,15 +91,17 @@ if (!statusElement) {
 
             statusElement.textContent =
                 "Обработчики зарегистрированы. Завершение установки...";
+
+            // Complete installation only after successful registration.
+            finishInstallation();
         } catch (error) {
             console.error("Application installation failed.", error);
 
             statusElement.textContent =
                 "Не удалось завершить установку приложения. " +
                 "Проверьте подключение и попробуйте обновить страницу.";
-        } finally {
-            // Always finish the first-launch callback, including on errors.
-            finishInstallation();
+
+            // Do not finish installation when registration has failed.
         }
     });
 }
