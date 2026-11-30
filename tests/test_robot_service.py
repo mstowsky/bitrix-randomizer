@@ -1,6 +1,6 @@
 """Tests for Bitrix24 CRM robot service."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -57,8 +57,6 @@ def test_validate_request_accepts_valid_token(
     result = robot_service.validate_request(robot_request)
 
     assert result is portal
-    robot_service.portal_service.get_by_member_id.assert_called_once_with("member-123")
-
     robot_service.portal_service.get_by_member_id.assert_called_once_with("member-123")
 
 
@@ -193,3 +191,92 @@ def test_extract_deal_id_rejects_invalid_context(
 
     with pytest.raises(InvalidRobotContext):
         robot_service.extract_deal_id(request)
+
+
+@pytest.mark.asyncio
+async def test_get_deal_uses_portal_credentials(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A deal is retrieved using the portal's stored OAuth credentials."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        return_value="stored-access-token",
+    )
+    robot_service.crm_client.get_deal = AsyncMock(
+        return_value={
+            "id": 17,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+    )
+
+    result = await robot_service.get_deal(
+        portal=portal,
+        deal_id=17,
+        select=["id", "title", "stageId"],
+    )
+
+    assert result == {
+        "id": 17,
+        "title": "Test deal",
+        "stageId": "NEW",
+    }
+
+    robot_service.portal_service.get_valid_access_token.assert_awaited_once_with(
+        "portal-id",
+    )
+    robot_service.crm_client.get_deal.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="stored-access-token",
+        deal_id=17,
+        select=["id", "title", "stageId"],
+    )
+
+
+@pytest.mark.asyncio
+async def test_get_deal_rejects_missing_client_endpoint(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A portal without a REST endpoint cannot be used to retrieve a deal."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = None
+
+    robot_service.crm_client.get_deal = AsyncMock()
+
+    with pytest.raises(ValueError, match="REST endpoint"):
+        await robot_service.get_deal(
+            portal=portal,
+            deal_id=17,
+            select=["id"],
+        )
+
+    robot_service.portal_service.get_valid_access_token.assert_not_called()
+    robot_service.crm_client.get_deal.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_get_deal_propagates_token_refresh_error(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """An OAuth token error is propagated without calling the CRM client."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        side_effect=RuntimeError("Token refresh failed"),
+    )
+    robot_service.crm_client.get_deal = AsyncMock()
+
+    with pytest.raises(RuntimeError, match="Token refresh failed"):
+        await robot_service.get_deal(
+            portal=portal,
+            deal_id=17,
+            select=["id"],
+        )
+
+    robot_service.crm_client.get_deal.assert_not_awaited()
