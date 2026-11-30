@@ -10,6 +10,7 @@ from app.database.models import Portal
 from app.schemas.robots import Bitrix24RobotRequest
 from app.services.portal_service import PortalService
 
+from app.integrations.bitrix24.crm import Bitrix24CRMClient
 
 class InvalidRobotApplicationToken(Exception):
     """Raised when an incoming CRM robot request has an invalid token."""
@@ -27,6 +28,7 @@ class Bitrix24RobotService:
     def __init__(self, db: Session) -> None:
         """Initialize the service."""
         self.portal_service = PortalService(db)
+        self.crm_client = Bitrix24CRMClient()
 
     def validate_request(self, request: Bitrix24RobotRequest) -> Portal:
         """Verify the application token and return the installed portal."""
@@ -70,3 +72,25 @@ class Bitrix24RobotService:
             raise InvalidRobotContext
 
         return int(match.group(1))
+
+
+    async def get_deal(
+        self,
+        portal: Portal,
+        deal_id: int,
+        select: list[str],
+    ) -> dict[str, object]:
+        """Retrieve a deal using the portal's stored OAuth credentials."""
+        if not portal.client_endpoint:
+            raise ValueError("Portal REST endpoint is not configured.")
+
+        access_token = await self.portal_service.get_valid_access_token(
+            portal.id,
+        )
+
+        return await self.crm_client.get_deal(
+            client_endpoint=portal.client_endpoint,
+            access_token=access_token,
+            deal_id=deal_id,
+            select=select,
+        )
