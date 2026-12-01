@@ -12,6 +12,11 @@ from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.robots.registry import get_robot
 from app.schemas.robots import Bitrix24RobotRequest
+from app.services.result_delivery_service import (
+    DealFieldResultDelivery,
+    ResultUpdateError,
+    ResultVerificationError,
+)
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
@@ -180,72 +185,33 @@ async def handle_bitrix24_robot(
     generated_value = robot.handler.generate()
     target_field = robot.handler.target_field
 
-    if robot.handler.result_type == "text":
-        logger.info(
-            "Generated text: robot_code=%s, deal_id=%s, length=%s",
-            robot.code,
-            deal_id,
-            len(generated_value),
-        )
-    else:
-        logger.info(
-            "Generated value: robot_code=%s, result_type=%s, deal_id=%s, value=%s",
-            robot.code,
-            robot.handler.result_type,
-            deal_id,
-            generated_value,
-        )
+    delivery = DealFieldResultDelivery(service)
 
     try:
-        updated = await service.update_deal(
+        await delivery.deliver(
             portal=portal,
             deal_id=deal_id,
-            fields={
-                target_field: generated_value,
-            },
+            target_field=target_field,
+            value=generated_value,
         )
-    except Bitrix24APIError as exc:
-        logger.exception("Failed to update CRM deal in Bitrix24.")
-        raise HTTPException(
-            status_code=502,
-            detail="Failed to update CRM deal.",
-        ) from exc
-
-    if not updated:
-        logger.error(
-            "Bitrix24 did not confirm CRM deal update: deal_id=%s",
+    except ResultUpdateError as exc:
+        logger.exception(
+            "Failed to deliver generated value to CRM deal: deal_id=%s",
             deal_id,
         )
         raise HTTPException(
             status_code=502,
-            detail="Bitrix24 did not confirm CRM deal update.",
-        )
-
-    try:
-        updated_deal = await service.get_deal(
-            portal=portal,
-            deal_id=deal_id,
-            select=["id", target_field],
-        )
-    except Bitrix24APIError as exc:
-        logger.exception("Failed to verify CRM deal update.")
-        raise HTTPException(
-            status_code=502,
-            detail="Failed to verify CRM deal update.",
+            detail=str(exc),
         ) from exc
-
-    actual_value = updated_deal.get(target_field)
-
-    if actual_value != generated_value:
-        logger.error(
-            "CRM deal update verification failed: deal_id=%s, robot_code=%s",
+    except ResultVerificationError as exc:
+        logger.exception(
+            "Failed to verify delivered value in CRM deal: deal_id=%s",
             deal_id,
-            robot.code,
         )
         raise HTTPException(
             status_code=502,
-            detail="CRM deal update verification failed.",
-        )
+            detail=str(exc),
+        ) from exc
 
     logger.info(
         "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
