@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
+from app.robots.registry import get_robot
 from app.schemas.robots import Bitrix24RobotRequest
-from app.services.generator_service import GeneratorService
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
@@ -33,22 +33,6 @@ SENSITIVE_KEYWORDS = (
     "api_key",
     "cookie",
 )
-
-# Temporary generator configuration for development and API testing.
-# Type = 'number' or 'text'
-GENERATOR_TYPE = "text"
-
-NUMBER_FIELD = "UF_CRM_1795431961"
-TEXT_FIELD = "UF_CRM_1795431973"
-
-NUMBER_MIN_VALUE = -100
-NUMBER_MAX_VALUE = 100
-
-TEXT_LENGTH = 12
-TEXT_USE_RUSSIAN = False
-TEXT_USE_ENGLISH = True
-TEXT_USE_DIGITS = True
-TEXT_CASE = "mixed"
 
 
 def redact_sensitive_values(value: Any) -> Any:
@@ -74,7 +58,7 @@ async def handle_bitrix24_robot(
     request: Request,
     db: Session = DB_DEPENDENCY,
 ) -> dict[str, str]:
-    """Validate an incoming Bitrix24 CRM robot request."""
+    """Validate and process an incoming typed Bitrix24 CRM robot request."""
     content_type = request.headers.get("content-type", "")
     media_type = content_type.split(";", maxsplit=1)[0].strip().lower()
 
@@ -104,7 +88,9 @@ async def handle_bitrix24_robot(
             detail="Invalid Bitrix24 robot payload.",
         ) from exc
 
-    if robot_request.code != "bitrix_randomizer":
+    robot = get_robot(robot_request.code)
+
+    if robot is None:
         raise HTTPException(
             status_code=404,
             detail="Unknown robot.",
@@ -132,6 +118,7 @@ async def handle_bitrix24_robot(
 
     try:
         deal_id = service.extract_deal_id(robot_request)
+
         try:
             deal = await service.get_deal(
                 portal=portal,
@@ -176,6 +163,7 @@ async def handle_bitrix24_robot(
             deal.get("id"),
             list(deal.keys()),
         )
+
     except InvalidRobotContext as exc:
         raise HTTPException(
             status_code=422,
@@ -183,44 +171,29 @@ async def handle_bitrix24_robot(
         ) from exc
 
     logger.info(
-        "Validated CRM robot context: portal_id=%s, deal_id=%s",
+        "Validated CRM robot context: portal_id=%s, deal_id=%s, robot_code=%s",
         portal.id,
         deal_id,
+        robot.code,
     )
 
-    generator = GeneratorService()
+    generated_value = robot.handler.generate()
+    target_field = robot.handler.target_field
 
-    if GENERATOR_TYPE == "number":
-        target_field = NUMBER_FIELD
-        generated_value = generator.generate_number(
-            min_value=NUMBER_MIN_VALUE,
-            max_value=NUMBER_MAX_VALUE,
-        )
+    if robot.handler.result_type == "text":
         logger.info(
-            "Generated random number: deal_id=%s, value=%s",
-            deal_id,
-            generated_value,
-        )
-
-    elif GENERATOR_TYPE == "text":
-        target_field = TEXT_FIELD
-        generated_value = generator.generate_text(
-            length=TEXT_LENGTH,
-            use_russian=TEXT_USE_RUSSIAN,
-            use_english=TEXT_USE_ENGLISH,
-            use_digits=TEXT_USE_DIGITS,
-            case=TEXT_CASE,
-        )
-        logger.info(
-            "Generated random text: deal_id=%s, length=%s",
+            "Generated text: robot_code=%s, deal_id=%s, length=%s",
+            robot.code,
             deal_id,
             len(generated_value),
         )
-
     else:
-        raise HTTPException(
-            status_code=500,
-            detail="Unsupported generator type.",
+        logger.info(
+            "Generated value: robot_code=%s, result_type=%s, deal_id=%s, value=%s",
+            robot.code,
+            robot.handler.result_type,
+            deal_id,
+            generated_value,
         )
 
     try:
@@ -265,8 +238,9 @@ async def handle_bitrix24_robot(
 
     if actual_value != generated_value:
         logger.error(
-            "CRM deal update verification failed: deal_id=%s",
+            "CRM deal update verification failed: deal_id=%s, robot_code=%s",
             deal_id,
+            robot.code,
         )
         raise HTTPException(
             status_code=502,
@@ -274,8 +248,9 @@ async def handle_bitrix24_robot(
         )
 
     logger.info(
-        "CRM deal successfully updated and verified: deal_id=%s",
+        "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
         deal_id,
+        robot.code,
     )
 
     return {"result": "success"}
