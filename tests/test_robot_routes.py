@@ -15,6 +15,9 @@ TEST_NUMBER_FIELD = "UF_CRM_1795431961"
 TEST_GENERATED_TEXT = "Ab12Cd34Ef56"
 TEST_TEXT_FIELD = "UF_CRM_1795431973"
 
+NUMBER_ROBOT_CODE = "randomizer_number"
+TEXT_ROBOT_CODE = "randomizer_text"
+
 
 @pytest.fixture
 def client():
@@ -29,7 +32,7 @@ def client():
 
 @pytest.fixture
 def robot_service_mock(monkeypatch):
-    """Mock the CRM robot service."""
+    """Mock the CRM robot service and typed robot generators."""
     service = Mock()
 
     monkeypatch.setattr(
@@ -38,23 +41,25 @@ def robot_service_mock(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "app.api.routes.robots.GeneratorService.generate_number",
-        lambda self, min_value, max_value: TEST_GENERATED_NUMBER,
+        "app.robots.number.NumberRobotHandler.generate",
+        lambda self: TEST_GENERATED_NUMBER,
     )
 
     monkeypatch.setattr(
-        "app.api.routes.robots.GeneratorService.generate_text",
-        lambda self, length, **kwargs: TEST_GENERATED_TEXT,
+        "app.robots.text.TextRobotHandler.generate",
+        lambda self: TEST_GENERATED_TEXT,
     )
 
     return service
 
 
-def make_robot_payload() -> dict[str, str]:
+def make_robot_payload(
+    code: str = NUMBER_ROBOT_CODE,
+) -> dict[str, str]:
     """Build a valid Bitrix24 CRM robot payload."""
     return {
         "workflow_id": "6ab5bcfde8e8b0.39728274",
-        "code": "bitrix_randomizer",
+        "code": code,
         "document_id[0]": "crm",
         "document_id[1]": "CCrmDocumentDeal",
         "document_id[2]": "DEAL_17",
@@ -107,7 +112,7 @@ def configure_valid_robot_request(robot_service_mock):
             },
             {
                 "id": 234,
-                "name": "UF_CRM_1795431973",
+                "name": TEST_TEXT_FIELD,
                 "userTypeId": "string",
                 "editFormLabel": "Строка",
             },
@@ -123,12 +128,12 @@ def test_robot_request_generates_number_and_updates_deal(
     client,
     robot_service_mock,
 ):
-    """A valid request generates a number and saves it to the CRM deal."""
+    """A valid number robot request generates a number and saves it to the CRM deal."""
     portal = configure_valid_robot_request(robot_service_mock)
 
     response = client.post(
         "/robots/bitrix24",
-        data=make_robot_payload(),
+        data=make_robot_payload(code=NUMBER_ROBOT_CODE),
     )
 
     assert response.status_code == 200
@@ -139,7 +144,7 @@ def test_robot_request_generates_number_and_updates_deal(
     robot_request = robot_service_mock.validate_request.call_args.args[0]
 
     assert robot_request.workflow_id == "6ab5bcfde8e8b0.39728274"
-    assert robot_request.code == "bitrix_randomizer"
+    assert robot_request.code == NUMBER_ROBOT_CODE
     assert robot_request.document_id == [
         "crm",
         "CCrmDocumentDeal",
@@ -183,18 +188,9 @@ def test_robot_request_generates_number_and_updates_deal(
 def test_robot_request_generates_text_and_updates_deal(
     client,
     robot_service_mock,
-    monkeypatch,
 ):
-    """A valid request generates text and saves it to the CRM deal."""
-    import app.api.routes.robots as robot_routes
-
+    """A valid text robot request generates text and saves it to the CRM deal."""
     portal = configure_valid_robot_request(robot_service_mock)
-
-    monkeypatch.setattr(
-        robot_routes,
-        "GENERATOR_TYPE",
-        "text",
-    )
 
     robot_service_mock.get_deal.side_effect = [
         {
@@ -210,11 +206,16 @@ def test_robot_request_generates_text_and_updates_deal(
 
     response = client.post(
         "/robots/bitrix24",
-        data=make_robot_payload(),
+        data=make_robot_payload(code=TEXT_ROBOT_CODE),
     )
 
     assert response.status_code == 200
     assert response.json() == {"result": "success"}
+
+    robot_service_mock.validate_request.assert_called_once()
+
+    robot_request = robot_service_mock.validate_request.call_args.args[0]
+    assert robot_request.code == TEXT_ROBOT_CODE
 
     robot_service_mock.update_deal.assert_awaited_once_with(
         portal=portal,
@@ -258,8 +259,7 @@ def test_robot_request_with_unknown_code_returns_404(
     robot_service_mock,
 ):
     """A request for an unknown robot is rejected."""
-    payload = make_robot_payload()
-    payload["code"] = "unknown_robot"
+    payload = make_robot_payload(code="unknown_robot")
 
     response = client.post(
         "/robots/bitrix24",
@@ -302,7 +302,7 @@ def test_robot_request_with_json_content_type_returns_415(
         "/robots/bitrix24",
         json={
             "workflow_id": "test-workflow",
-            "code": "bitrix_randomizer",
+            "code": NUMBER_ROBOT_CODE,
         },
     )
 
@@ -437,7 +437,7 @@ def test_robot_request_with_mismatched_saved_value_returns_502(
 
     response = client.post(
         "/robots/bitrix24",
-        data=make_robot_payload(),
+        data=make_robot_payload(code=NUMBER_ROBOT_CODE),
     )
 
     assert response.status_code == 502
