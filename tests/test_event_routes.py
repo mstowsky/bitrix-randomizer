@@ -1,18 +1,17 @@
 """Tests for Bitrix24 application event endpoints."""
 
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, call
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes.events import get_db
-from app.robots.registry import ROBOTS
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
+from app.robots.registry import ROBOTS
 from app.services.event_service import InvalidApplicationToken
 
-from unittest.mock import AsyncMock, Mock, call
 
 @pytest.fixture
 def client():
