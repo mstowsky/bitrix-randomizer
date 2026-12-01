@@ -7,15 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes.events import get_db
-from app.core.constants import (
-    BITRIX24_ROBOT_CODE,
-    BITRIX24_ROBOT_DESCRIPTION,
-    BITRIX24_ROBOT_NAME,
-)
+from app.robots.registry import ROBOTS
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
 from app.services.event_service import InvalidApplicationToken
 
+from unittest.mock import AsyncMock, Mock, call
 
 @pytest.fixture
 def client():
@@ -133,27 +130,34 @@ def test_install_event_returns_200(client, installation_mocks):
         event="ONAPPUNINSTALL",
         handler="https://example.com/events/bitrix24",
     )
-    service.robot_registration_mock.assert_awaited_once_with(
-        client_endpoint="https://test.bitrix24.ru/rest/",
-        access_token="test-access-token",
-        params={
-            "CODE": BITRIX24_ROBOT_CODE,
-            "HANDLER": "https://example.com/robots/bitrix24",
-            "NAME": BITRIX24_ROBOT_NAME,
-            "DESCRIPTION": BITRIX24_ROBOT_DESCRIPTION,
-            "DOCUMENT_TYPE": [
-                "crm",
-                "CCrmDocumentDeal",
-                "DEAL",
-            ],
-            "FILTER": {
-                "INCLUDE": [
-                    ["crm", "CCrmDocumentDeal"],
+    expected_robot_calls = [
+        call(
+            client_endpoint="https://test.bitrix24.ru/rest/",
+            access_token="test-access-token",
+            params={
+                "CODE": robot.code,
+                "HANDLER": "https://example.com/robots/bitrix24",
+                "NAME": robot.name,
+                "DESCRIPTION": robot.description,
+                "DOCUMENT_TYPE": [
+                    "crm",
+                    "CCrmDocumentDeal",
+                    "DEAL",
                 ],
+                "FILTER": {
+                    "INCLUDE": [
+                        ["crm", "CCrmDocumentDeal"],
+                    ],
+                },
+                "USE_SUBSCRIPTION": "N",
             },
-            "USE_SUBSCRIPTION": "N",
-        },
-    )
+        )
+        for robot in ROBOTS.values()
+    ]
+
+    service.robot_registration_mock.assert_has_awaits(expected_robot_calls)
+    assert service.robot_registration_mock.await_count == len(ROBOTS)
+
     service.mark_installation_ready.assert_called_once_with(portal)
 
 
@@ -396,6 +400,7 @@ def test_install_event_form_data_returns_200(
     )
     service.handle_app_install.assert_called_once()
     ensure_handler.assert_awaited_once()
+    assert service.robot_registration_mock.await_count == len(ROBOTS)
     service.mark_installation_ready.assert_called_once_with(portal)
 
 

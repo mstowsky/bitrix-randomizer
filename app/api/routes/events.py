@@ -10,11 +10,6 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.constants import (
-    BITRIX24_ROBOT_CODE,
-    BITRIX24_ROBOT_DESCRIPTION,
-    BITRIX24_ROBOT_NAME,
-)
 from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.events import (
@@ -28,6 +23,7 @@ from app.integrations.bitrix24.oauth import (
 from app.integrations.bitrix24.robots import (
     Bitrix24RobotClient,
 )
+from app.robots.registry import ROBOTS
 from app.schemas.events import AppInstallEvent, AppUninstallEvent
 from app.services.event_service import (
     Bitrix24EventService,
@@ -161,30 +157,31 @@ async def handle_bitrix24_event(
                 handler=settings.bitrix24_event_handler_url,
             )
 
-            # Register the CRM robot after the application event handler.
+            # Register all typed CRM robots after the application event handler.
             robot_client = Bitrix24RobotClient()
 
-            await robot_client.ensure_robot(
-                client_endpoint=event.auth.client_endpoint,
-                access_token=event.auth.access_token,
-                params={
-                    "CODE": BITRIX24_ROBOT_CODE,
-                    "HANDLER": settings.bitrix24_robot_handler_url,
-                    "NAME": BITRIX24_ROBOT_NAME,
-                    "DESCRIPTION": BITRIX24_ROBOT_DESCRIPTION,
-                    "DOCUMENT_TYPE": [
-                        "crm",
-                        "CCrmDocumentDeal",
-                        "DEAL",
-                    ],
-                    "FILTER": {
-                        "INCLUDE": [
-                            ["crm", "CCrmDocumentDeal"],
+            for robot in ROBOTS.values():
+                await robot_client.ensure_robot(
+                    client_endpoint=event.auth.client_endpoint,
+                    access_token=event.auth.access_token,
+                    params={
+                        "CODE": robot.code,
+                        "HANDLER": settings.bitrix24_robot_handler_url,
+                        "NAME": robot.name,
+                        "DESCRIPTION": robot.description,
+                        "DOCUMENT_TYPE": [
+                            "crm",
+                            "CCrmDocumentDeal",
+                            "DEAL",
                         ],
+                        "FILTER": {
+                            "INCLUDE": [
+                                ["crm", "CCrmDocumentDeal"],
+                            ],
+                        },
+                        "USE_SUBSCRIPTION": "N",
                     },
-                    "USE_SUBSCRIPTION": "N",
-                },
-            )
+                )
 
             # Mark installation as ready only after all setup operations succeed.
             service.mark_installation_ready(portal)
