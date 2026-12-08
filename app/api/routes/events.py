@@ -161,7 +161,7 @@ async def handle_bitrix24_event(
             robot_client = Bitrix24RobotClient()
 
             for robot in ROBOTS.values():
-                await robot_client.ensure_robot(
+                registered = await robot_client.ensure_robot(
                     client_endpoint=event.auth.client_endpoint,
                     access_token=event.auth.access_token,
                     params={
@@ -182,6 +182,12 @@ async def handle_bitrix24_event(
                         "USE_SUBSCRIPTION": "N",
                     },
                 )
+
+                if not registered:
+                    raise HTTPException(
+                        status_code=502,
+                        detail="Failed to register Bitrix24 CRM robot.",
+                    )
 
             # Mark installation as ready only after all setup operations succeed.
             service.mark_installation_ready(portal)
