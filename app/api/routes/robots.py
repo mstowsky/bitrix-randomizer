@@ -183,6 +183,38 @@ async def handle_bitrix24_robot(
     )
 
     generated_value = robot.handler.generate()
+
+    expected_types = {
+        "number": int,
+        "text": str,
+    }
+
+    expected_type = expected_types.get(robot.handler.result_type)
+
+    if expected_type is None:
+        logger.error(
+            "Unsupported robot result type: robot_code=%s, result_type=%s",
+            robot.code,
+            robot.handler.result_type,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Unsupported robot result type.",
+        )
+
+    if type(generated_value) is not expected_type:
+        logger.error(
+            "Robot generated an invalid result type: "
+            "robot_code=%s, expected_type=%s, actual_type=%s",
+            robot.code,
+            expected_type.__name__,
+            type(generated_value).__name__,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Robot generated a value with an invalid type.",
+        )
+
     target_field = robot.handler.target_field
 
     delivery = DealFieldResultDelivery(service)

@@ -454,3 +454,78 @@ def test_robot_request_with_mismatched_saved_value_returns_502(
     )
 
     assert robot_service_mock.get_deal.await_count == 2
+
+
+def test_number_robot_rejects_string_result(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    configure_valid_robot_request(robot_service_mock)
+
+    monkeypatch.setattr(
+        "app.robots.number.NumberRobotHandler.generate",
+        lambda self: "42",
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(code=NUMBER_ROBOT_CODE),
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Robot generated a value with an invalid type.",
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
+
+
+def test_text_robot_rejects_integer_result(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    configure_valid_robot_request(robot_service_mock)
+
+    monkeypatch.setattr(
+        "app.robots.text.TextRobotHandler.generate",
+        lambda self: 42,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(code=TEXT_ROBOT_CODE),
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Robot generated a value with an invalid type.",
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
+
+
+def test_number_robot_rejects_boolean_result(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    configure_valid_robot_request(robot_service_mock)
+
+    monkeypatch.setattr(
+        "app.robots.number.NumberRobotHandler.generate",
+        lambda self: True,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(code=NUMBER_ROBOT_CODE),
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Robot generated a value with an invalid type.",
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
