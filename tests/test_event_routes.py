@@ -487,3 +487,22 @@ def test_install_event_robot_api_error_returns_502(
     assert response.status_code == 502
     assert response.json()["detail"] == ("Failed to register Bitrix24 CRM robot.")
     service.mark_installation_ready.assert_not_called()
+
+def test_install_event_robot_registration_false_returns_502(
+    client,
+    installation_mocks,
+):
+    """A false result from robot registration prevents installation completion."""
+    service, _, _ = installation_mocks
+    service.robot_registration_mock.side_effect = [True, False]
+
+    response = client.post(
+        "/events/bitrix24",
+        json=make_install_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Failed to register Bitrix24 CRM robot."}
+    assert service.robot_registration_mock.await_count == 2
+    service.mark_installation_ready.assert_not_called()
+
