@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from uuid import UUID
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -22,6 +23,72 @@ from app.database.models import Generator, Portal
 def compile_jsonb_for_sqlite(type_, compiler, **kwargs):
     """Compile PostgreSQL JSONB columns as SQLite JSON in isolated tests."""
     return "JSON"
+
+
+@pytest.fixture
+def integration_api() -> Iterator[tuple[TestClient, sessionmaker, Portal, Portal, object]]:
+    """Run the real generator API against an isolated in-memory database."""
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+    )
+
+    portal_a = Portal(domain="portal-a.example.com", member_id="portal-a")
+    portal_b = Portal(domain="portal-b.example.com", member_id="portal-b")
+
+    with session_factory() as db:
+        db.add_all([portal_a, portal_b])
+        db.flush()
+
+        generator_a = Generator(
+            portal_id=portal_a.id,
+            name="Portal A generator",
+            type="number",
+            config={"min_value": 1, "max_value": 100},
+        )
+        generator_b = Generator(
+            portal_id=portal_b.id,
+            name="Portal B generator",
+            type="number",
+            config={"min_value": 10, "max_value": 200},
+        )
+        db.add_all([generator_a, generator_b])
+        db.commit()
+        db.refresh(portal_a)
+        db.refresh(portal_b)
+        db.refresh(generator_a)
+        db.refresh(generator_b)
+
+    current_portal = {"value": portal_a}
+
+    def override_current_portal() -> Portal:
+        return current_portal["value"]
+
+    def override_get_db():
+        with session_factory() as db:
+            yield db
+
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_portal] = override_current_portal
+    app.dependency_overrides[get_db] = override_get_db
+
+    def use_portal(portal: Portal) -> None:
+        current_portal["value"] = portal
+
+    with TestClient(app) as client:
+        yield client, session_factory, portal_a, portal_b, use_portal
+
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 def read_generator(
@@ -169,68 +236,3 @@ def test_preview_does_not_create_or_modify_database_records(integration_api) -> 
         ]
 
     assert after == before
-
-
-def integration_api() -> Iterator[tuple[TestClient, sessionmaker, Portal, Portal, object]]:
-    """Run the real generator API against an isolated in-memory database."""
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        autocommit=False,
-    )
-
-    portal_a = Portal(domain="portal-a.example.com", member_id="portal-a")
-    portal_b = Portal(domain="portal-b.example.com", member_id="portal-b")
-
-    with session_factory() as db:
-        db.add_all([portal_a, portal_b])
-        db.flush()
-
-        generator_a = Generator(
-            portal_id=portal_a.id,
-            name="Portal A generator",
-            type="number",
-            config={"min_value": 1, "max_value": 100},
-        )
-        generator_b = Generator(
-            portal_id=portal_b.id,
-            name="Portal B generator",
-            type="number",
-            config={"min_value": 10, "max_value": 200},
-        )
-        db.add_all([generator_a, generator_b])
-        db.commit()
-        db.refresh(portal_a)
-        db.refresh(portal_b)
-        db.refresh(generator_a)
-        db.refresh(generator_b)
-
-    current_portal = {"value": portal_a}
-
-    def override_current_portal() -> Portal:
-        return current_portal["value"]
-
-    def override_get_db():
-        with session_factory() as db:
-            yield db
-
-    app = FastAPI()
-    app.include_router(router)
-    app.dependency_overrides[get_current_portal] = override_current_portal
-    app.dependency_overrides[get_db] = override_get_db
-
-    def use_portal(portal: Portal) -> None:
-        current_portal["value"] = portal
-
-    with TestClient(app) as client:
-        yield client, session_factory, portal_a, portal_b, use_portal
-
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(engine)
-    engine.dispose()
