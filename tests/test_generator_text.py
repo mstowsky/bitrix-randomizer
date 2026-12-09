@@ -4,7 +4,6 @@ import pytest
 
 from app.generators.text import generate_text
 
-
 SPECIAL_CHARACTERS = "!@#$%^&*()-_=+[]{};:,.?/"
 
 

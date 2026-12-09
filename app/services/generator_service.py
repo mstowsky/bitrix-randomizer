@@ -17,14 +17,14 @@ class GeneratorService:
 
     @staticmethod
     def generate_text(
-            length: int,
-            *,
-            use_russian: bool,
-            use_english: bool,
-            use_digits: bool,
-            use_special_chars: bool,
-            use_uppercase: bool,
-            use_lowercase: bool,
+        length: int,
+        *,
+        use_russian: bool,
+        use_english: bool,
+        use_digits: bool,
+        use_special_chars: bool,
+        use_uppercase: bool,
+        use_lowercase: bool,
     ) -> str:
         """Generate random text using the selected character groups and case."""
         return generate_random_text(

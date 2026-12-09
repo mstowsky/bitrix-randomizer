@@ -3,7 +3,6 @@
 import random
 import string
 
-
 SPECIAL_CHARACTERS = "!@#$%^&*()-_=+[]{};:,.?/"
 
 

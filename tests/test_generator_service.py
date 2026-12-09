@@ -22,7 +22,6 @@ def test_generate_number_with_negative_range() -> None:
     assert -100 <= result <= -1
 
 
-
 def test_generate_text() -> None:
     result = GeneratorService.generate_text(
         length=20,
@@ -109,4 +108,3 @@ def test_generate_text_lowercase_only() -> None:
 
     assert len(result) == 100
     assert result == result.lower()
-
