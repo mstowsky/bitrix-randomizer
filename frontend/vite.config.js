@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import bitrix24UIPluginVite from '@bitrix24/b24ui-nuxt/vite'
 
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/static/frontend/' : '/',
+  base: command === 'build' ? '/randomizer/static/frontend/' : '/',
 
   plugins: [
     vue(),
