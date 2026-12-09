@@ -3,8 +3,6 @@ import vue from '@vitejs/plugin-vue'
 import bitrix24UIPluginVite from '@bitrix24/b24ui-nuxt/vite'
 
 export default defineConfig(({ command }) => ({
-  // В режиме разработки используем корень Vite,
-  // в production — путь статических файлов FastAPI.
   base: command === 'build' ? '/static/frontend/' : '/',
 
   plugins: [
@@ -16,8 +14,16 @@ export default defineConfig(({ command }) => ({
     })
   ],
 
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true
+      }
+    }
+  },
+
   build: {
-    // Собираем frontend непосредственно в каталог FastAPI.
     outDir: '../app/static/frontend',
     emptyOutDir: true
   }

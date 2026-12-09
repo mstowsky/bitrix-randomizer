@@ -12,6 +12,8 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     B24App: typeof import('./node_modules/@bitrix24/b24ui-nuxt/dist/runtime/components/App.vue')['default']
+    B24Button: typeof import('./node_modules/@bitrix24/b24ui-nuxt/dist/runtime/components/Button.vue')['default']
+    B24Card: typeof import('./node_modules/@bitrix24/b24ui-nuxt/dist/runtime/components/Card.vue')['default']
     B24Header: typeof import('./node_modules/@bitrix24/b24ui-nuxt/dist/runtime/components/Header.vue')['default']
     B24Main: typeof import('./node_modules/@bitrix24/b24ui-nuxt/dist/runtime/components/Main.vue')['default']
     HelloWorld: typeof import('./src/components/HelloWorld.vue')['default']
