@@ -188,7 +188,6 @@ onMounted(async () => {
         >
           Создать генератор
         </B24Button>
-
       </div>
     </div>
 
