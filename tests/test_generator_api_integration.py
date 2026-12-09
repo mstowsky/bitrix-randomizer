@@ -114,14 +114,10 @@ def get_seeded_generators(session_factory) -> tuple[Generator, Generator]:
         ).all()
 
         portal_a_generator = next(
-            generator
-            for generator in generators
-            if generator.name == "Portal A generator"
+            generator for generator in generators if generator.name == "Portal A generator"
         )
         portal_b_generator = next(
-            generator
-            for generator in generators
-            if generator.name == "Portal B generator"
+            generator for generator in generators if generator.name == "Portal B generator"
         )
 
         return portal_a_generator, portal_b_generator
