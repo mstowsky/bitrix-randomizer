@@ -254,3 +254,111 @@ def test_preview_rejects_invalid_text_length(api_client):
 
     assert response.status_code == 422
     service.create_generator.assert_not_called()
+
+
+def test_create_generator(api_client, portal):
+    """The API creates a generator for the current portal."""
+    client, service = api_client
+    generator = MagicMock()
+    generator.id = uuid4()
+    generator.name = "Numbers"
+    generator.type = "number"
+    generator.config = {"min_value": 1, "max_value": 100}
+    generator.is_deleted = False
+    generator.created_at = datetime.now(UTC)
+    generator.updated_at = generator.created_at
+    service.create_generator.return_value = generator
+
+    response = client.post(
+        "/api/generators",
+        json={
+            "name": "Numbers",
+            "type": "number",
+            "config": {"min_value": 1, "max_value": 100},
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["id"] == str(generator.id)
+    service.create_generator.assert_called_once()
+    assert service.create_generator.call_args.kwargs["portal_id"] == portal.id
+
+
+def test_update_generator(api_client, portal, number_generator):
+    """The API updates a generator belonging to the current portal."""
+    client, service = api_client
+    service.update_generator.return_value = number_generator
+
+    response = client.patch(
+        f"/api/generators/{number_generator.id}",
+        json={"name": "Updated numbers"},
+    )
+
+    assert response.status_code == 200
+    service.update_generator.assert_called_once_with(
+        portal_id=portal.id,
+        generator_id=number_generator.id,
+        data=service.update_generator.call_args.kwargs["data"],
+    )
+
+
+def test_update_generator_returns_404(api_client):
+    """The API returns 404 when the generator cannot be found."""
+    client, service = api_client
+    service.update_generator.return_value = None
+
+    response = client.patch(
+        f"/api/generators/{uuid4()}",
+        json={"name": "Updated numbers"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_copy_generator(api_client, portal, number_generator):
+    """The API copies a generator belonging to the current portal."""
+    client, service = api_client
+    service.copy_generator.return_value = number_generator
+
+    response = client.post(f"/api/generators/{number_generator.id}/copy")
+
+    assert response.status_code == 201
+    service.copy_generator.assert_called_once_with(
+        portal_id=portal.id,
+        generator_id=number_generator.id,
+    )
+
+
+def test_copy_generator_returns_404(api_client):
+    """The API returns 404 when the generator cannot be found."""
+    client, service = api_client
+    service.copy_generator.return_value = None
+
+    response = client.post(f"/api/generators/{uuid4()}/copy")
+
+    assert response.status_code == 404
+
+
+def test_delete_generator(api_client, portal):
+    """The API deletes a generator belonging to the current portal."""
+    client, service = api_client
+    service.delete_generator.return_value = True
+    generator_id = uuid4()
+
+    response = client.delete(f"/api/generators/{generator_id}")
+
+    assert response.status_code == 204
+    service.delete_generator.assert_called_once_with(
+        portal_id=portal.id,
+        generator_id=generator_id,
+    )
+
+
+def test_delete_generator_returns_404(api_client):
+    """The API returns 404 when the generator cannot be found."""
+    client, service = api_client
+    service.delete_generator.return_value = False
+
+    response = client.delete(f"/api/generators/{uuid4()}")
+
+    assert response.status_code == 404
