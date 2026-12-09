@@ -20,11 +20,15 @@ test:
 check:
     {{python}} -m ruff check .
     {{python}} -m ruff format --check .
+    npm --prefix frontend run lint
+    npm --prefix frontend run format:check
 
 # Fix lint errors and format code
 check-fix:
     {{python}} -m ruff check . --fix
     {{python}} -m ruff format .
+    npm --prefix frontend run lint:fix
+    npm --prefix frontend run format
 
 # Start frontend and open it
 web:

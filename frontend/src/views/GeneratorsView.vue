@@ -5,15 +5,18 @@ import {
   getBitrix24UserOption,
   setBitrix24UserOption
 } from '../services/bitrix24'
+import { useRouter } from 'vue-router'
 
 const VIEW_OPTION = 'randomizer_generators_view'
 
 const generators = ref([])
 const loading = ref(true)
 const errorMessage = ref('')
+const canRetryLoad = ref(false)
 const successMessage = ref('')
 const actionInProgress = ref(null)
 const viewMode = ref('table')
+const router = useRouter()
 
 const isEmpty = computed(() => {
   return !loading.value && !errorMessage.value && generators.value.length === 0
@@ -83,14 +86,15 @@ async function loadGenerators() {
   loading.value = true
   errorMessage.value = ''
   successMessage.value = ''
+  canRetryLoad.value = false
 
   try {
     const result = await generatorsApi.list()
-
     generators.value = Array.isArray(result) ? result : []
   } catch (error) {
     console.error('Ошибка загрузки генераторов:', error)
     errorMessage.value = error.message || 'Не удалось загрузить генераторы.'
+    canRetryLoad.value = true
   } finally {
     loading.value = false
   }
@@ -114,6 +118,7 @@ async function copyGenerator(generator) {
   } catch (error) {
     console.error('Ошибка копирования генератора:', error)
     errorMessage.value = error.message || 'Не удалось скопировать генератор.'
+    canRetryLoad.value = false
   } finally {
     actionInProgress.value = null
   }
@@ -147,9 +152,15 @@ async function deleteGenerator(generator) {
   } catch (error) {
     console.error('Ошибка удаления генератора:', error)
     errorMessage.value = error.message || 'Не удалось удалить генератор.'
+    canRetryLoad.value = false
   } finally {
     actionInProgress.value = null
   }
+}
+
+function dismissError() {
+  errorMessage.value = ''
+  canRetryLoad.value = false
 }
 
 onMounted(async () => {
@@ -170,6 +181,14 @@ onMounted(async () => {
         <p class="mt-1 text-sm text-description">
           Управление генераторами случайных данных.
         </p>
+
+        <B24Button
+          color="air-primary"
+          @click="openCreateGenerator"
+        >
+          Создать генератор
+        </B24Button>
+
       </div>
     </div>
 
@@ -229,11 +248,23 @@ onMounted(async () => {
         </div>
 
         <B24Button
+          v-if="canRetryLoad"
           size="sm"
           color="air-secondary-no-accent"
+          :loading="loading"
+          :disabled="loading"
           @click="loadGenerators"
         >
           Повторить
+        </B24Button>
+
+        <B24Button
+          v-else
+          size="sm"
+          color="air-secondary-no-accent"
+          @click="dismissError"
+        >
+          Закрыть
         </B24Button>
       </div>
     </B24Card>
@@ -286,7 +317,7 @@ onMounted(async () => {
     </B24Card>
 
     <!-- Табличное представление -->
-    <B24Card v-else-if="!loading && !errorMessage && viewMode === 'table' && generators.length">
+    <B24Card v-else-if="!loading && viewMode === 'table' && generators.length">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[720px] text-sm">
           <thead>
@@ -344,6 +375,15 @@ onMounted(async () => {
                   <B24Button
                     size="xs"
                     color="air-secondary-no-accent"
+                    :disabled="Boolean(actionInProgress)"
+                    @click="openEditGenerator(generator)"
+                  >
+                    Изменить
+                  </B24Button>
+
+                  <B24Button
+                    size="xs"
+                    color="air-secondary-no-accent"
                     :loading="actionInProgress === `copy-${generator.id}`"
                     :disabled="Boolean(actionInProgress)"
                     @click="copyGenerator(generator)"
@@ -370,7 +410,7 @@ onMounted(async () => {
 
     <!-- Представление карточками -->
     <div
-      v-else-if="!loading && !errorMessage && viewMode === 'cards' && generators.length"
+      v-else-if="!loading && viewMode === 'cards' && generators.length"
       class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
       <B24Card
@@ -416,6 +456,15 @@ onMounted(async () => {
 
         <div class="mt-5 flex flex-wrap gap-2 border-t border-muted pt-4">
           <B24Button
+            size="xs"
+            color="air-secondary-no-accent"
+            :disabled="Boolean(actionInProgress)"
+            @click="openEditGenerator(generator)"
+          >
+            Изменить
+          </B24Button>
+
+          <B24Button
             size="sm"
             color="air-secondary-no-accent"
             :loading="actionInProgress === `copy-${generator.id}`"
@@ -439,3 +488,14 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
+function openCreateGenerator() {
+  router.push({ name: 'generator-create' })
+}
+
+function openEditGenerator(generator) {
+  router.push({
+    name: 'generator-edit',
+    params: { id: generator.id }
+  })
+}
