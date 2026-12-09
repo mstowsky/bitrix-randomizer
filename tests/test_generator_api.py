@@ -134,3 +134,123 @@ def test_get_generator_rejects_invalid_uuid(api_client):
 
     assert response.status_code == 422
     service.get_generator.assert_not_called()
+
+
+def test_preview_number_generator(api_client):
+    """The API returns a generated number within the configured range."""
+    client, service = api_client
+
+    response = client.post(
+        "/api/generators/preview",
+        json={
+            "type": "number",
+            "config": {
+                "min_value": -100,
+                "max_value": 100,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()["result"]
+
+    assert isinstance(result, int)
+    assert -100 <= result <= 100
+    service.create_generator.assert_not_called()
+
+
+def test_preview_text_generator(api_client):
+    """The API returns a generated text value of the configured length."""
+    client, service = api_client
+
+    response = client.post(
+        "/api/generators/preview",
+        json={
+            "type": "text",
+            "config": {
+                "length": 20,
+                "use_russian": False,
+                "use_english": True,
+                "use_digits": True,
+                "use_special_chars": False,
+                "use_uppercase": True,
+                "use_lowercase": True,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+
+    result = response.json()["result"]
+
+    assert isinstance(result, str)
+    assert len(result) == 20
+    service.create_generator.assert_not_called()
+
+
+def test_preview_rejects_mismatched_config(api_client):
+    """The API rejects a configuration that does not match the type."""
+    client, service = api_client
+
+    response = client.post(
+        "/api/generators/preview",
+        json={
+            "type": "number",
+            "config": {
+                "length": 20,
+                "use_russian": False,
+                "use_english": True,
+                "use_digits": True,
+                "use_special_chars": False,
+                "use_uppercase": True,
+                "use_lowercase": True,
+            },
+        },
+    )
+
+    assert response.status_code == 422
+    service.create_generator.assert_not_called()
+
+
+def test_preview_rejects_invalid_number_range(api_client):
+    """The API rejects a number configuration with an invalid range."""
+    client, service = api_client
+
+    response = client.post(
+        "/api/generators/preview",
+        json={
+            "type": "number",
+            "config": {
+                "min_value": 100,
+                "max_value": 1,
+            },
+        },
+    )
+
+    assert response.status_code == 422
+    service.create_generator.assert_not_called()
+
+
+def test_preview_rejects_invalid_text_length(api_client):
+    """The API rejects a text configuration with an invalid length."""
+    client, service = api_client
+
+    response = client.post(
+        "/api/generators/preview",
+        json={
+            "type": "text",
+            "config": {
+                "length": 0,
+                "use_russian": False,
+                "use_english": True,
+                "use_digits": True,
+                "use_special_chars": False,
+                "use_uppercase": True,
+                "use_lowercase": True,
+            },
+        },
+    )
+
+    assert response.status_code == 422
+    service.create_generator.assert_not_called()

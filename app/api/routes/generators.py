@@ -10,10 +10,13 @@ from app.database.database import get_db
 from app.database.models import Portal
 from app.schemas.generator import (
     GeneratorCreate,
+    GeneratorPreviewRequest,
+    GeneratorPreviewResponse,
     GeneratorResponse,
     GeneratorUpdate,
 )
 from app.services.generator_management_service import GeneratorManagementService
+from app.services.generator_service import GeneratorService
 
 router = APIRouter(prefix="/api/generators", tags=["generators"])
 
@@ -167,3 +170,35 @@ async def delete_generator(
         )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/preview",
+    response_model=GeneratorPreviewResponse,
+)
+async def preview_generator(
+    data: GeneratorPreviewRequest,
+    portal: Portal = CURRENT_PORTAL_DEPENDENCY,
+) -> GeneratorPreviewResponse:
+    """Generate a preview value without saving a generator."""
+    if data.type == "number":
+        config = data.config
+
+        result = GeneratorService.generate_number(
+            min_value=config.min_value,
+            max_value=config.max_value,
+        )
+    else:
+        config = data.config
+
+        result = GeneratorService.generate_text(
+            length=config.length,
+            use_russian=config.use_russian,
+            use_english=config.use_english,
+            use_digits=config.use_digits,
+            use_special_chars=config.use_special_chars,
+            use_uppercase=config.use_uppercase,
+            use_lowercase=config.use_lowercase,
+        )
+
+    return GeneratorPreviewResponse(result=result)

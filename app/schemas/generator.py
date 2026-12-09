@@ -100,3 +100,27 @@ class GeneratorResponse(SchemaBase):
             raise ValueError("Text generators require TextConfig")
 
         return self
+
+
+class GeneratorPreviewRequest(SchemaBase):
+    """Schema for previewing a generated value."""
+
+    type: Literal["number", "text"]
+    config: NumberConfig | TextConfig
+
+    @model_validator(mode="after")
+    def validate_config_type(self) -> GeneratorPreviewRequest:
+        """Ensure configuration matches the generator type."""
+        if self.type == "number" and not isinstance(self.config, NumberConfig):
+            raise ValueError("Number generators require NumberConfig")
+
+        if self.type == "text" and not isinstance(self.config, TextConfig):
+            raise ValueError("Text generators require TextConfig")
+
+        return self
+
+
+class GeneratorPreviewResponse(SchemaBase):
+    """Schema returned by the generator preview endpoint."""
+
+    result: int | str
