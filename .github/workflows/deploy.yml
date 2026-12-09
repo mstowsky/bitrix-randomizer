@@ -15,9 +15,31 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy application
+    name: Build and deploy application
     runs-on: ubuntu-latest
+
     steps:
+      # 1. Получаем исходный код из GitHub
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Устанавливаем Node.js для сборки Vue
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # 3. Устанавливаем зависимости frontend
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      # 4. Собираем production-версию Vue
+      - name: Build frontend
+        run: npm run build --prefix frontend
+
+      # 5. Настраиваем SSH
       - name: Configure SSH
         shell: bash
         env:
@@ -25,13 +47,17 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
+
           install -m 700 -d ~/.ssh
+
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
+
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Deploy over SSH
+      # 6. Обновляем исходный код на сервере
+      - name: Update backend on server
         shell: bash
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -39,6 +65,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           set -euo pipefail
+
           ssh \
             -i ~/.ssh/id_ed25519 \
             -p "$DEPLOY_PORT" \
@@ -46,25 +73,82 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             "$DEPLOY_USER@$DEPLOY_HOST" 'bash -se' <<'REMOTE'
+
           set -euo pipefail
 
           cd /opt/bitrix-randomizer
+
           git pull --ff-only origin main
-          /home/bot/.local/bin/uv pip install --python .venv/bin/python -r requirements.txt
+
+          /home/bot/.local/bin/uv pip install \
+            --python .venv/bin/python \
+            -r requirements.txt
+
+          REMOTE
+
+      # 7. Передаём собранный frontend на сервер
+      - name: Upload frontend build
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+
+          rsync -az --delete \
+            -e "ssh \
+              -i ~/.ssh/id_ed25519 \
+              -p $DEPLOY_PORT \
+              -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts" \
+            app/static/frontend/ \
+            "$DEPLOY_USER@$DEPLOY_HOST:/opt/bitrix-randomizer/app/static/frontend/"
+
+      # 8. Перезапускаем приложение и проверяем доступность
+      - name: Restart application and health check
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -p "$DEPLOY_PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'bash -se' <<'REMOTE'
+
+          set -euo pipefail
 
           sudo -n systemctl restart bitrix-randomizer.service
 
           for attempt in $(seq 1 15); do
-            if curl --fail --silent --show-error http://127.0.0.1:8001/health; then
+            if curl --fail --silent --show-error \
+              http://127.0.0.1:8001/health; then
+
               echo
               echo "Deployment completed successfully."
               exit 0
             fi
+
             sleep 2
           done
 
           echo "Health check failed after deployment."
-          sudo -n systemctl status bitrix-randomizer.service --no-pager || true
-          sudo -n journalctl -u bitrix-randomizer.service -n 50 --no-pager || true
+
+          sudo -n systemctl status \
+            bitrix-randomizer.service --no-pager || true
+
+          sudo -n journalctl \
+            -u bitrix-randomizer.service \
+            -n 50 --no-pager || true
+
           exit 1
+
           REMOTE
