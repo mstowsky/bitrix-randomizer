@@ -1,6 +1,7 @@
 import { getBitrix24Auth } from './bitrix24'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/randomizer' : '')
 
 export class ApiError extends Error {
   constructor(message, status, detail = null) {
