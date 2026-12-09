@@ -16,5 +16,7 @@ class TextRobotHandler:
             use_russian=False,
             use_english=True,
             use_digits=True,
-            case="mixed",
+            use_special_chars=False,
+            use_uppercase=True,
+            use_lowercase=True,
         )

@@ -17,12 +17,14 @@ class GeneratorService:
 
     @staticmethod
     def generate_text(
-        length: int,
-        *,
-        use_russian: bool,
-        use_english: bool,
-        use_digits: bool,
-        case: str,
+            length: int,
+            *,
+            use_russian: bool,
+            use_english: bool,
+            use_digits: bool,
+            use_special_chars: bool,
+            use_uppercase: bool,
+            use_lowercase: bool,
     ) -> str:
         """Generate random text using the selected character groups and case."""
         return generate_random_text(
@@ -30,5 +32,7 @@ class GeneratorService:
             use_russian=use_russian,
             use_english=use_english,
             use_digits=use_digits,
-            case=case,
+            use_special_chars=use_special_chars,
+            use_uppercase=use_uppercase,
+            use_lowercase=use_lowercase,
         )

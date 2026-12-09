@@ -43,20 +43,6 @@ class TextConfig(SchemaBase):
     use_uppercase: bool = Field(strict=True)
     use_lowercase: bool = Field(strict=True)
 
-    @model_validator(mode="after")
-    def validate_character_set(self) -> TextConfig:
-        """Ensure the selected options produce at least one character."""
-        has_letters = (self.use_russian or self.use_english) and (
-            self.use_uppercase or self.use_lowercase
-        )
-
-        has_other_characters = self.use_digits or self.use_special_chars
-
-        if not has_letters and not has_other_characters:
-            raise ValueError("At least one effective character set must be selected")
-
-        return self
-
 
 class GeneratorCreate(SchemaBase):
     """Schema for creating a generator."""
