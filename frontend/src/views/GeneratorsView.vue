@@ -1,10 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { generatorsApi } from '../services/generators'
-import {
-  getBitrix24UserOption,
-  setBitrix24UserOption
-} from '../services/bitrix24'
+import { getBitrix24UserOption, setBitrix24UserOption } from '../services/bitrix24'
 import { useRouter } from 'vue-router'
 
 const VIEW_OPTION = 'randomizer_generators_view'
@@ -65,10 +62,9 @@ async function loadViewPreference() {
     if (savedMode === 'table' || savedMode === 'cards') {
       viewMode.value = savedMode
     }
-  } catch (error) {
+  } catch {
     // Если приложение открыто вне Bitrix24,
     // используем представление по умолчанию.
-    console.warn('Не удалось загрузить настройки представления:', error)
   }
 }
 
@@ -77,8 +73,9 @@ async function changeView(mode) {
 
   try {
     await setBitrix24UserOption(VIEW_OPTION, mode)
-  } catch (error) {
-    console.warn('Не удалось сохранить настройки представления:', error)
+  } catch {
+    // Не удалось сохранить настройки представления.
+    // Текущее представление продолжает работать.
   }
 }
 
@@ -92,7 +89,6 @@ async function loadGenerators() {
     const result = await generatorsApi.list()
     generators.value = Array.isArray(result) ? result : []
   } catch (error) {
-    console.error('Ошибка загрузки генераторов:', error)
     errorMessage.value = error.message || 'Не удалось загрузить генераторы.'
     canRetryLoad.value = true
   } finally {
@@ -116,7 +112,6 @@ async function copyGenerator(generator) {
 
     successMessage.value = `Генератор «${generator.name}» скопирован.`
   } catch (error) {
-    console.error('Ошибка копирования генератора:', error)
     errorMessage.value = error.message || 'Не удалось скопировать генератор.'
     canRetryLoad.value = false
   } finally {
@@ -144,13 +139,10 @@ async function deleteGenerator(generator) {
   try {
     await generatorsApi.delete(generator.id)
 
-    generators.value = generators.value.filter(
-      (item) => item.id !== generator.id
-    )
+    generators.value = generators.value.filter((item) => item.id !== generator.id)
 
     successMessage.value = `Генератор «${generator.name}» удалён.`
   } catch (error) {
-    console.error('Ошибка удаления генератора:', error)
     errorMessage.value = error.message || 'Не удалось удалить генератор.'
     canRetryLoad.value = false
   } finally {
@@ -161,6 +153,17 @@ async function deleteGenerator(generator) {
 function dismissError() {
   errorMessage.value = ''
   canRetryLoad.value = false
+}
+
+function openCreateGenerator() {
+  router.push({ name: 'generator-create' })
+}
+
+function openEditGenerator(generator) {
+  router.push({
+    name: 'generator-edit',
+    params: { id: generator.id }
+  })
 }
 
 onMounted(async () => {
@@ -174,33 +177,20 @@ onMounted(async () => {
     <!-- Заголовок страницы -->
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
-        <h1 class="text-2xl font-semibold text-default">
-          Мои генераторы
-        </h1>
+        <h1 class="text-2xl font-semibold text-default">Мои генераторы</h1>
 
-        <p class="mt-1 text-sm text-description">
-          Управление генераторами случайных данных.
-        </p>
+        <p class="mt-1 text-sm text-description">Управление генераторами случайных данных.</p>
 
-        <B24Button
-          color="air-primary"
-          @click="openCreateGenerator"
-        >
-          Создать генератор
-        </B24Button>
+        <B24Button color="air-primary" @click="openCreateGenerator"> Создать генератор </B24Button>
       </div>
     </div>
 
     <!-- Панель инструментов -->
     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-      <div class="text-sm text-description">
-        Всего генераторов: {{ generators.length }}
-      </div>
+      <div class="text-sm text-description">Всего генераторов: {{ generators.length }}</div>
 
       <div class="flex items-center gap-2">
-        <span class="mr-1 text-sm text-description">
-          Вид:
-        </span>
+        <span class="mr-1 text-sm text-description"> Вид: </span>
 
         <B24Button
           size="sm"
@@ -231,15 +221,10 @@ onMounted(async () => {
     </div>
 
     <!-- Сообщение об ошибке -->
-    <B24Card
-      v-if="errorMessage"
-      class="border border-(--ui-color-accent-main-alert)"
-    >
+    <B24Card v-if="errorMessage" class="border border-(--ui-color-accent-main-alert)">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p class="font-medium text-default">
-            Не удалось выполнить операцию
-          </p>
+          <p class="font-medium text-default">Не удалось выполнить операцию</p>
 
           <p class="mt-1 text-sm text-description">
             {{ errorMessage }}
@@ -257,22 +242,14 @@ onMounted(async () => {
           Повторить
         </B24Button>
 
-        <B24Button
-          v-else
-          size="sm"
-          color="air-secondary-no-accent"
-          @click="dismissError"
-        >
+        <B24Button v-else size="sm" color="air-secondary-no-accent" @click="dismissError">
           Закрыть
         </B24Button>
       </div>
     </B24Card>
 
     <!-- Успешное действие -->
-    <B24Card
-      v-if="successMessage"
-      class="border border-(--ui-color-accent-main-success)"
-    >
+    <B24Card v-if="successMessage" class="border border-(--ui-color-accent-main-success)">
       <p class="text-sm text-default">
         {{ successMessage }}
       </p>
@@ -285,9 +262,7 @@ onMounted(async () => {
           class="h-6 w-6 animate-spin rounded-full border-2 border-current border-r-transparent"
         />
 
-        <span class="text-sm text-description">
-          Загружаем генераторы...
-        </span>
+        <span class="text-sm text-description"> Загружаем генераторы... </span>
       </div>
     </B24Card>
 
@@ -300,13 +275,11 @@ onMounted(async () => {
           ⚙
         </div>
 
-        <h2 class="text-lg font-semibold text-default">
-          Пока нет генераторов
-        </h2>
+        <h2 class="text-lg font-semibold text-default">Пока нет генераторов</h2>
 
         <p class="mt-2 max-w-md text-sm text-description">
-          Здесь будут отображаться генераторы случайных чисел и текста,
-          созданные в вашем портале Bitrix24.
+          Здесь будут отображаться генераторы случайных чисел и текста, созданные в вашем портале
+          Bitrix24.
         </p>
 
         <p class="mt-4 text-xs text-description">
@@ -321,25 +294,15 @@ onMounted(async () => {
         <table class="w-full min-w-[720px] text-sm">
           <thead>
             <tr class="border-b border-muted text-left text-description">
-              <th class="px-4 py-3 font-medium">
-                Название
-              </th>
+              <th class="px-4 py-3 font-medium">Название</th>
 
-              <th class="px-4 py-3 font-medium">
-                Тип
-              </th>
+              <th class="px-4 py-3 font-medium">Тип</th>
 
-              <th class="px-4 py-3 font-medium">
-                Параметры
-              </th>
+              <th class="px-4 py-3 font-medium">Параметры</th>
 
-              <th class="px-4 py-3 font-medium">
-                Дата создания
-              </th>
+              <th class="px-4 py-3 font-medium">Дата создания</th>
 
-              <th class="px-4 py-3 text-right font-medium">
-                Действия
-              </th>
+              <th class="px-4 py-3 text-right font-medium">Действия</th>
             </tr>
           </thead>
 
@@ -354,9 +317,7 @@ onMounted(async () => {
               </td>
 
               <td class="px-4 py-4">
-                <span
-                  class="inline-flex rounded-md bg-elevated px-2 py-1 text-xs text-default"
-                >
+                <span class="inline-flex rounded-md bg-elevated px-2 py-1 text-xs text-default">
                   {{ getTypeLabel(generator.type) }}
                 </span>
               </td>
@@ -412,29 +373,21 @@ onMounted(async () => {
       v-else-if="!loading && viewMode === 'cards' && generators.length"
       class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
-      <B24Card
-        v-for="generator in generators"
-        :key="generator.id"
-        class="flex flex-col"
-      >
+      <B24Card v-for="generator in generators" :key="generator.id" class="flex flex-col">
         <div class="flex-1">
           <div class="flex items-start justify-between gap-3">
             <h2 class="text-base font-semibold text-default">
               {{ generator.name }}
             </h2>
 
-            <span
-              class="shrink-0 rounded-md bg-elevated px-2 py-1 text-xs text-description"
-            >
+            <span class="shrink-0 rounded-md bg-elevated px-2 py-1 text-xs text-description">
               {{ getTypeLabel(generator.type) }}
             </span>
           </div>
 
           <div class="mt-4 space-y-2 text-sm">
             <div>
-              <span class="text-description">
-                Параметры:
-              </span>
+              <span class="text-description"> Параметры: </span>
 
               <span class="ml-1 text-default">
                 {{ getConfigDescription(generator) }}
@@ -442,9 +395,7 @@ onMounted(async () => {
             </div>
 
             <div>
-              <span class="text-description">
-                Создан:
-              </span>
+              <span class="text-description"> Создан: </span>
 
               <span class="ml-1 text-default">
                 {{ formatDate(generator.created_at) }}
@@ -487,14 +438,3 @@ onMounted(async () => {
     </div>
   </section>
 </template>
-
-function openCreateGenerator() {
-  router.push({ name: 'generator-create' })
-}
-
-function openEditGenerator(generator) {
-  router.push({
-    name: 'generator-edit',
-    params: { id: generator.id }
-  })
-}

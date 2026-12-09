@@ -35,10 +35,7 @@ export async function apiRequest(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, requestOptions)
   } catch {
-    throw new ApiError(
-      'Не удалось связаться с сервером. Проверьте подключение.',
-      0
-    )
+    throw new ApiError('Не удалось связаться с сервером. Проверьте подключение.', 0)
   }
 
   if (response.status === 204) {
@@ -47,13 +44,9 @@ export async function apiRequest(path, options = {}) {
 
   const contentType = response.headers.get('content-type') || ''
 
-  let data = null
-
-  if (contentType.includes('application/json')) {
-    data = await response.json()
-  } else {
-    data = await response.text()
-  }
+  const data = contentType.includes('application/json')
+    ? await response.json()
+    : await response.text()
 
   if (!response.ok) {
     const detail = data?.detail ?? data
@@ -63,9 +56,7 @@ export async function apiRequest(path, options = {}) {
     if (typeof detail === 'string') {
       message = detail
     } else if (Array.isArray(detail)) {
-      message = detail
-        .map((item) => item.msg || 'Ошибка проверки данных')
-        .join('; ')
+      message = detail.map((item) => item.msg || 'Ошибка проверки данных').join('; ')
     } else {
       message = `Ошибка сервера: HTTP ${response.status}`
     }

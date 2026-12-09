@@ -19,11 +19,7 @@ export function initializeBitrix24() {
     const bx24 = window.BX24
 
     if (!bx24 || typeof bx24.init !== 'function') {
-      reject(
-        new Error(
-          'Bitrix24 SDK недоступен. Откройте приложение внутри портала Bitrix24.'
-        )
-      )
+      reject(new Error('Bitrix24 SDK недоступен. Откройте приложение внутри портала Bitrix24.'))
       return
     }
 
@@ -95,10 +91,7 @@ export async function getBitrix24Auth() {
 export async function getBitrix24UserOption(name) {
   const bx24 = await initializeBitrix24()
 
-  if (
-    !bx24.userOption ||
-    typeof bx24.userOption.get !== 'function'
-  ) {
+  if (!bx24.userOption || typeof bx24.userOption.get !== 'function') {
     return undefined
   }
 
@@ -108,10 +101,7 @@ export async function getBitrix24UserOption(name) {
 export async function setBitrix24UserOption(name, value) {
   const bx24 = await initializeBitrix24()
 
-  if (
-    !bx24.userOption ||
-    typeof bx24.userOption.set !== 'function'
-  ) {
+  if (!bx24.userOption || typeof bx24.userOption.set !== 'function') {
     throw new Error('Хранилище пользовательских настроек Bitrix24 недоступно.')
   }
 
