@@ -5,6 +5,10 @@ import bitrix24UIPluginVite from '@bitrix24/b24ui-nuxt/vite'
 export default defineConfig({
   plugins: [
     vue(),
-    bitrix24UIPluginVite()
+    bitrix24UIPluginVite({
+      colorMode: true,
+      colorModeInitialValue: 'auto',
+      colorModeStorageKey: null
+    })
   ]
 })
