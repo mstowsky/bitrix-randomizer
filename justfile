@@ -25,3 +25,7 @@ check:
 check-fix:
     {{python}} -m ruff check . --fix
     {{python}} -m ruff format .
+
+# Start frontend and open it
+web:
+    npm run dev -- --open
