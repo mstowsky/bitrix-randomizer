@@ -28,4 +28,4 @@ check-fix:
 
 # Start frontend and open it
 web:
-    npm run dev -- --open
+    npm --prefix frontend run dev -- --open
