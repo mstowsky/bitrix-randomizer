@@ -15,6 +15,7 @@ router = APIRouter()
 DB_DEPENDENCY = Depends(get_db)
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "static" / "templates"
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "static" / "frontend"
 
 
 @router.api_route(
@@ -33,8 +34,8 @@ async def install_page() -> FileResponse:
     include_in_schema=False,
 )
 async def app_page() -> FileResponse:
-    """Return the main application page."""
-    return FileResponse(TEMPLATES_DIR / "app.html")
+    """Return the main Vue application page."""
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 
 @router.get("/install/status", tags=["installation"])
