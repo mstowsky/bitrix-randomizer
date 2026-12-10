@@ -266,7 +266,7 @@ onMounted(loadGenerator)
           <div v-if="form.type === 'number'" class="space-y-4 border-t border-muted pt-5">
             <h2 class="text-base font-semibold text-default">Параметры генерации</h2>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-4">
               <div class="space-y-2">
                 <label for="min-value" class="block text-sm font-medium text-default">
                   Минимальное значение
