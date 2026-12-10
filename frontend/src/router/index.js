@@ -2,7 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 
 import GeneratorsView from '../views/GeneratorsView.vue'
 
-import GeneratorFormPlaceholderView from '../views/GeneratorFormPlaceholderView.vue'
+import GeneratorFormPlaceholderView from '../views/GeneratorFormView.vue'
 
 const routes = [
   {
