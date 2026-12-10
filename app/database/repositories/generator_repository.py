@@ -3,7 +3,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import Generator
@@ -81,3 +81,22 @@ class GeneratorRepository:
         generator.is_deleted = True
         self.db.flush()
         return generator
+
+    def name_exists(
+        self,
+        portal_id: UUID,
+        name: str,
+        *,
+        exclude_generator_id: UUID | None = None,
+    ) -> bool:
+        """Check whether an active generator with the same name exists."""
+        statement = select(Generator.id).where(
+            Generator.portal_id == portal_id,
+            func.lower(Generator.name) == name.lower(),
+            Generator.is_deleted.is_(False),
+        )
+
+        if exclude_generator_id is not None:
+            statement = statement.where(Generator.id != exclude_generator_id)
+
+        return self.db.scalar(statement) is not None

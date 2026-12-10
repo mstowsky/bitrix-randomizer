@@ -20,7 +20,7 @@ const isEmpty = computed(() => {
 })
 
 function getTypeLabel(type) {
-  return type === 'number' ? 'Числа' : 'Текст'
+  return type === 'number' ? 'Число' : 'Текст'
 }
 
 function getConfigDescription(generator) {
@@ -108,9 +108,10 @@ async function copyGenerator(generator) {
   try {
     const copied = await generatorsApi.copy(generator.id)
 
-    generators.value.unshift(copied)
-
-    successMessage.value = `Генератор «${generator.name}» скопирован.`
+    await router.push({
+      name: 'generator-edit',
+      params: { id: copied.id }
+    })
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось скопировать генератор.'
     canRetryLoad.value = false

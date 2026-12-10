@@ -4,12 +4,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, Uuid, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, Uuid, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
-
 
 class Portal(Base):
     """Connected Bitrix24 portal."""
@@ -177,3 +176,12 @@ class Generator(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+Index(
+    "uq_generators_active_portal_name_ci",
+    Generator.portal_id,
+    func.lower(Generator.name),
+    unique=True,
+    postgresql_where=Generator.is_deleted.is_(False),
+    sqlite_where=Generator.is_deleted.is_(False),
+)

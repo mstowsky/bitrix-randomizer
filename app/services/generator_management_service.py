@@ -13,13 +13,46 @@ from app.schemas.generator import (
     NumberConfig,
     TextConfig,
 )
+from sqlalchemy.exc import IntegrityError
 
+class DuplicateGeneratorNameError(ValueError):
+    """Raised when a portal already has an active generator with this name."""
 
 class GeneratorManagementService:
     """Manage saved generators and their configurations."""
 
     COPY_SUFFIX = " (копия)"
     MAX_NAME_LENGTH = 255
+
+    UNIQUE_NAME_INDEX = "uq_generators_active_portal_name_ci"
+
+    def _ensure_name_available(
+        self,
+        portal_id: UUID,
+        name: str,
+        *,
+        exclude_generator_id: UUID | None = None,
+    ) -> None:
+        """Ensure that a name is unique among active generators of a portal."""
+        if self.repository.name_exists(
+            portal_id,
+            name,
+            exclude_generator_id=exclude_generator_id,
+        ):
+            raise DuplicateGeneratorNameError(
+                "Генератор с таким названием уже существует."
+            )
+
+    def _is_duplicate_name_error(self, error: IntegrityError) -> bool:
+        """Identify a violation of the generator name unique index."""
+        original_error = error.orig
+        diagnostic = getattr(original_error, "diag", None)
+        constraint_name = getattr(diagnostic, "constraint_name", None)
+
+        return (
+            constraint_name == self.UNIQUE_NAME_INDEX
+            or self.UNIQUE_NAME_INDEX in str(original_error)
+        )
 
     def __init__(self, db: Session) -> None:
         """Initialize the service with a database session."""
@@ -52,14 +85,24 @@ class GeneratorManagementService:
                 config=data.config.model_dump(mode="json"),
             )
 
+            self._ensure_name_available(portal_id, data.name)
             self.repository.create(generator)
             self.db.commit()
             self.db.refresh(generator)
 
             return generator
-        except Exception:
-            self.db.rollback()
-            raise
+            except IntegrityError as exc:
+                self.db.rollback()
+
+                if self._is_duplicate_name_error(exc):
+                    raise DuplicateGeneratorNameError(
+                        "Генератор с таким названием уже существует."
+                    ) from exc
+
+                raise
+            except Exception:
+                self.db.rollback()
+                raise
 
     def update_generator(
         self,
@@ -87,6 +130,13 @@ class GeneratorManagementService:
                 raise ValueError("Text generators require TextConfig.")
 
         try:
+            if data.name is not None:
+                self._ensure_name_available(
+                    portal_id,
+                    data.name,
+                    exclude_generator_id=generator_id,
+                )
+
             config = data.config.model_dump(mode="json") if data.config is not None else None
 
             updated_generator = self.repository.update(
@@ -104,9 +154,18 @@ class GeneratorManagementService:
             self.db.refresh(updated_generator)
 
             return updated_generator
-        except Exception:
-            self.db.rollback()
-            raise
+            except IntegrityError as exc:
+                self.db.rollback()
+
+                if self._is_duplicate_name_error(exc):
+                    raise DuplicateGeneratorNameError(
+                        "Генератор с таким названием уже существует."
+                    ) from exc
+
+                raise
+            except Exception:
+                self.db.rollback()
+                raise
 
     def copy_generator(
         self,
@@ -119,9 +178,24 @@ class GeneratorManagementService:
         if source is None:
             return None
 
-        suffix = self.COPY_SUFFIX
-        available_name_length = self.MAX_NAME_LENGTH - len(suffix)
-        copy_name = f"{source.name[:available_name_length]}{suffix}"
+        base_name = source.name
+
+        suffix_number = 1
+
+        while True:
+            suffix = (
+                self.COPY_SUFFIX
+                if suffix_number == 1
+                else f" (копия {suffix_number})"
+            )
+
+            available_name_length = self.MAX_NAME_LENGTH - len(suffix)
+            copy_name = f"{base_name[:available_name_length]}{suffix}"
+
+            if not self.repository.name_exists(portal_id, copy_name):
+                break
+
+            suffix_number += 1
 
         try:
             copied_generator = Generator(
