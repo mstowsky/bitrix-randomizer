@@ -174,7 +174,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="space-y-6">
+  <section class="flex h-full min-h-0 flex-col gap-6">
     <!-- Заголовок страницы -->
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
@@ -256,187 +256,189 @@ onMounted(async () => {
       </p>
     </B24Card>
 
-    <!-- Загрузка -->
-    <B24Card v-if="loading">
-      <div class="flex items-center justify-center gap-3 py-12">
-        <div
-          class="h-6 w-6 animate-spin rounded-full border-2 border-current border-r-transparent"
-        />
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <!-- Загрузка -->
+      <B24Card v-if="loading">
+        <div class="flex items-center justify-center gap-3 py-12">
+          <div
+            class="h-6 w-6 animate-spin rounded-full border-2 border-current border-r-transparent"
+          />
 
-        <span class="text-sm text-description"> Загружаем генераторы... </span>
-      </div>
-    </B24Card>
-
-    <!-- Пустой список -->
-    <B24Card v-else-if="isEmpty">
-      <div class="flex flex-col items-center px-4 py-12 text-center">
-        <div
-          class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-elevated text-2xl"
-        >
-          ⚙
-        </div>
-
-        <h2 class="text-lg font-semibold text-default">Пока нет генераторов</h2>
-
-        <p class="mt-2 max-w-md text-sm text-description">
-          Здесь будут отображаться генераторы случайных чисел и текста, созданные в вашем портале
-          Bitrix24.
-        </p>
-
-        <p class="mt-4 text-xs text-description">
-          Нажмите «Создать генератор», чтобы перейти к настройке нового генератора. Форма создания
-          будет реализована на следующем этапе разработки.
-        </p>
-      </div>
-    </B24Card>
-
-    <!-- Табличное представление -->
-    <B24Card v-else-if="!loading && viewMode === 'table' && generators.length">
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr class="border-b border-muted text-left text-description">
-              <th class="px-4 py-3 font-medium">Название</th>
-
-              <th class="px-4 py-3 font-medium">Тип</th>
-
-              <th class="px-4 py-3 font-medium">Параметры</th>
-
-              <th class="px-4 py-3 font-medium">Дата создания</th>
-
-              <th class="px-4 py-3 text-right font-medium">Действия</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            <tr
-              v-for="generator in generators"
-              :key="generator.id"
-              class="border-b border-muted last:border-0 hover:bg-elevated"
-            >
-              <td class="px-4 py-4 font-medium text-default">
-                {{ generator.name }}
-              </td>
-
-              <td class="px-4 py-4">
-                <span class="inline-flex rounded-md bg-elevated px-2 py-1 text-xs text-default">
-                  {{ getTypeLabel(generator.type) }}
-                </span>
-              </td>
-
-              <td class="px-4 py-4 text-description">
-                {{ getConfigDescription(generator) }}
-              </td>
-
-              <td class="px-4 py-4 whitespace-nowrap text-description">
-                {{ formatDate(generator.created_at) }}
-              </td>
-
-              <td class="px-4 py-4">
-                <div class="flex justify-end gap-1">
-                  <B24Button
-                    size="xs"
-                    color="air-secondary-no-accent"
-                    :disabled="Boolean(actionInProgress)"
-                    @click="openEditGenerator(generator)"
-                  >
-                    Изменить
-                  </B24Button>
-
-                  <B24Button
-                    size="xs"
-                    color="air-secondary-no-accent"
-                    :loading="actionInProgress === `copy-${generator.id}`"
-                    :disabled="Boolean(actionInProgress)"
-                    @click="copyGenerator(generator)"
-                  >
-                    Копировать
-                  </B24Button>
-
-                  <B24Button
-                    size="xs"
-                    color="air-secondary-alert"
-                    :loading="actionInProgress === `delete-${generator.id}`"
-                    :disabled="Boolean(actionInProgress)"
-                    @click="deleteGenerator(generator)"
-                  >
-                    Удалить
-                  </B24Button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </B24Card>
-
-    <!-- Представление карточками -->
-    <div
-      v-else-if="!loading && viewMode === 'cards' && generators.length"
-      class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
-    >
-      <B24Card v-for="generator in generators" :key="generator.id" class="flex flex-col">
-        <div class="flex-1">
-          <div class="flex items-start justify-between gap-3">
-            <h2 class="text-base font-semibold text-default">
-              {{ generator.name }}
-            </h2>
-
-            <span class="shrink-0 rounded-md bg-elevated px-2 py-1 text-xs text-description">
-              {{ getTypeLabel(generator.type) }}
-            </span>
-          </div>
-
-          <div class="mt-4 space-y-2 text-sm">
-            <div>
-              <span class="text-description"> Параметры: </span>
-
-              <span class="ml-1 text-default">
-                {{ getConfigDescription(generator) }}
-              </span>
-            </div>
-
-            <div>
-              <span class="text-description"> Создан: </span>
-
-              <span class="ml-1 text-default">
-                {{ formatDate(generator.created_at) }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-5 flex flex-wrap gap-2 border-t border-muted pt-4">
-          <B24Button
-            size="xs"
-            color="air-secondary-no-accent"
-            :disabled="Boolean(actionInProgress)"
-            @click="openEditGenerator(generator)"
-          >
-            Изменить
-          </B24Button>
-
-          <B24Button
-            size="sm"
-            color="air-secondary-no-accent"
-            :loading="actionInProgress === `copy-${generator.id}`"
-            :disabled="Boolean(actionInProgress)"
-            @click="copyGenerator(generator)"
-          >
-            Копировать
-          </B24Button>
-
-          <B24Button
-            size="sm"
-            color="air-secondary-alert"
-            :loading="actionInProgress === `delete-${generator.id}`"
-            :disabled="Boolean(actionInProgress)"
-            @click="deleteGenerator(generator)"
-          >
-            Удалить
-          </B24Button>
+          <span class="text-sm text-description"> Загружаем генераторы... </span>
         </div>
       </B24Card>
+
+      <!-- Пустой список -->
+      <B24Card v-else-if="isEmpty">
+        <div class="flex flex-col items-center px-4 py-12 text-center">
+          <div
+            class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-elevated text-2xl"
+          >
+            ⚙
+          </div>
+
+          <h2 class="text-lg font-semibold text-default">Пока нет генераторов</h2>
+
+          <p class="mt-2 max-w-md text-sm text-description">
+            Здесь будут отображаться генераторы случайных чисел и текста, созданные в вашем портале
+            Bitrix24.
+          </p>
+
+          <p class="mt-4 text-xs text-description">
+            Нажмите «Создать генератор», чтобы перейти к настройке нового генератора. Форма создания
+            будет реализована на следующем этапе разработки.
+          </p>
+        </div>
+      </B24Card>
+
+      <!-- Табличное представление -->
+      <B24Card v-else-if="!loading && viewMode === 'table' && generators.length">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[720px] text-sm">
+            <thead>
+              <tr class="border-b border-muted text-left text-description">
+                <th class="px-4 py-3 font-medium">Название</th>
+
+                <th class="px-4 py-3 font-medium">Тип</th>
+
+                <th class="px-4 py-3 font-medium">Параметры</th>
+
+                <th class="px-4 py-3 font-medium">Дата создания</th>
+
+                <th class="px-4 py-3 text-right font-medium">Действия</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr
+                v-for="generator in generators"
+                :key="generator.id"
+                class="border-b border-muted last:border-0 hover:bg-elevated"
+              >
+                <td class="px-4 py-4 font-medium text-default">
+                  {{ generator.name }}
+                </td>
+
+                <td class="px-4 py-4">
+                  <span class="inline-flex rounded-md bg-elevated px-2 py-1 text-xs text-default">
+                    {{ getTypeLabel(generator.type) }}
+                  </span>
+                </td>
+
+                <td class="px-4 py-4 text-description">
+                  {{ getConfigDescription(generator) }}
+                </td>
+
+                <td class="px-4 py-4 whitespace-nowrap text-description">
+                  {{ formatDate(generator.created_at) }}
+                </td>
+
+                <td class="px-4 py-4">
+                  <div class="flex justify-end gap-1">
+                    <B24Button
+                      size="xs"
+                      color="air-secondary-no-accent"
+                      :disabled="Boolean(actionInProgress)"
+                      @click="openEditGenerator(generator)"
+                    >
+                      Изменить
+                    </B24Button>
+
+                    <B24Button
+                      size="xs"
+                      color="air-secondary-no-accent"
+                      :loading="actionInProgress === `copy-${generator.id}`"
+                      :disabled="Boolean(actionInProgress)"
+                      @click="copyGenerator(generator)"
+                    >
+                      Копировать
+                    </B24Button>
+
+                    <B24Button
+                      size="xs"
+                      color="air-secondary-alert"
+                      :loading="actionInProgress === `delete-${generator.id}`"
+                      :disabled="Boolean(actionInProgress)"
+                      @click="deleteGenerator(generator)"
+                    >
+                      Удалить
+                    </B24Button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </B24Card>
+
+      <!-- Представление карточками -->
+      <div
+        v-else-if="!loading && viewMode === 'cards' && generators.length"
+        class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+      >
+        <B24Card v-for="generator in generators" :key="generator.id" class="flex flex-col">
+          <div class="flex-1">
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-base font-semibold text-default">
+                {{ generator.name }}
+              </h2>
+
+              <span class="shrink-0 rounded-md bg-elevated px-2 py-1 text-xs text-description">
+                {{ getTypeLabel(generator.type) }}
+              </span>
+            </div>
+
+            <div class="mt-4 space-y-2 text-sm">
+              <div>
+                <span class="text-description"> Параметры: </span>
+
+                <span class="ml-1 text-default">
+                  {{ getConfigDescription(generator) }}
+                </span>
+              </div>
+
+              <div>
+                <span class="text-description"> Создан: </span>
+
+                <span class="ml-1 text-default">
+                  {{ formatDate(generator.created_at) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 flex flex-wrap gap-2 border-t border-muted pt-4">
+            <B24Button
+              size="xs"
+              color="air-secondary-no-accent"
+              :disabled="Boolean(actionInProgress)"
+              @click="openEditGenerator(generator)"
+            >
+              Изменить
+            </B24Button>
+
+            <B24Button
+              size="sm"
+              color="air-secondary-no-accent"
+              :loading="actionInProgress === `copy-${generator.id}`"
+              :disabled="Boolean(actionInProgress)"
+              @click="copyGenerator(generator)"
+            >
+              Копировать
+            </B24Button>
+
+            <B24Button
+              size="sm"
+              color="air-secondary-alert"
+              :loading="actionInProgress === `delete-${generator.id}`"
+              :disabled="Boolean(actionInProgress)"
+              @click="deleteGenerator(generator)"
+            >
+              Удалить
+            </B24Button>
+          </div>
+        </B24Card>
+      </div>
     </div>
   </section>
 </template>
