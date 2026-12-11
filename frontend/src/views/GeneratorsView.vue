@@ -167,6 +167,13 @@ function openEditGenerator(generator) {
   })
 }
 
+function openViewGenerator(generator) {
+  router.push({
+    name: 'generator-view',
+    params: { id: generator.id }
+  })
+}
+
 onMounted(async () => {
   await loadViewPreference()
   await loadGenerators()
@@ -315,8 +322,14 @@ onMounted(async () => {
                 :key="generator.id"
                 class="border-b border-muted last:border-0 hover:bg-elevated"
               >
-                <td class="px-4 py-4 font-medium text-default">
-                  {{ generator.name }}
+                <td class="px-4 py-4 font-medium">
+                  <button
+                    type="button"
+                    class="text-default underline-offset-4 hover:underline focus-visible:underline"
+                    @click="openViewGenerator(generator)"
+                  >
+                    {{ generator.name }}
+                  </button>
                 </td>
 
                 <td class="px-4 py-4">
@@ -379,8 +392,14 @@ onMounted(async () => {
         <B24Card v-for="generator in generators" :key="generator.id" class="flex flex-col">
           <div class="flex-1">
             <div class="flex items-start justify-between gap-3">
-              <h2 class="text-base font-semibold text-default">
-                {{ generator.name }}
+              <h2 class="text-base font-semibold">
+                <button
+                  type="button"
+                  class="text-default text-left underline-offset-4 hover:underline focus-visible:underline"
+                  @click="openViewGenerator(generator)"
+                >
+                  {{ generator.name }}
+                </button>
               </h2>
 
               <span class="shrink-0 rounded-md bg-elevated px-2 py-1 text-xs text-description">
