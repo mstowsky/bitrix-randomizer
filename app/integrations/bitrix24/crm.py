@@ -1,9 +1,6 @@
 """REST API 3.0 client for Bitrix24 CRM deals."""
 
-from app.integrations.bitrix24.client import (
-    Bitrix24APIVersion,
-    Bitrix24RESTClient,
-)
+from app.integrations.bitrix24.client import Bitrix24RESTClient
 
 
 class Bitrix24CRMClient:
@@ -31,7 +28,6 @@ class Bitrix24CRMClient:
             client_endpoint=client_endpoint,
             access_token=access_token,
             method="crm.deal.get",
-            version=Bitrix24APIVersion.V3,
             params={
                 "id": deal_id,
                 "select": select,
@@ -60,7 +56,6 @@ class Bitrix24CRMClient:
             client_endpoint=client_endpoint,
             access_token=access_token,
             method="crm.deal.field.custom.list",
-            version=Bitrix24APIVersion.V3,
             params={
                 "select": [
                     "id",
@@ -107,7 +102,6 @@ class Bitrix24CRMClient:
             client_endpoint=client_endpoint,
             access_token=access_token,
             method="crm.deal.update",
-            version=Bitrix24APIVersion.V3,
             params={
                 "id": deal_id,
                 "fields": fields,

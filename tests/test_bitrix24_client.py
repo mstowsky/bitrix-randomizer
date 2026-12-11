@@ -45,7 +45,6 @@ def test_build_url_for_rest_v2() -> None:
     url = Bitrix24RESTClient._build_url(
         "https://example.bitrix24.com/rest/",
         "event.get",
-        Bitrix24APIVersion.V2,
     )
 
     assert url == "https://example.bitrix24.com/rest/event.get"
@@ -56,7 +55,6 @@ def test_build_url_for_rest_v3() -> None:
     url = Bitrix24RESTClient._build_url(
         "https://example.bitrix24.com/rest/",
         "crm.item.get",
-        Bitrix24APIVersion.V3,
     )
 
     assert url == "https://example.bitrix24.com/rest/api/crm.item.get"
@@ -77,7 +75,6 @@ async def test_call_sends_authenticated_rest_v2_request(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="test-token",
         method="event.bind",
-        version=Bitrix24APIVersion.V2,
         params={"event": "ONAPPINSTALL"},
     )
 
@@ -102,8 +99,7 @@ async def test_call_sends_idempotency_key_for_rest_v3(
     await rest_client.call(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="test-token",
-        method="crm.item.update",
-        version=Bitrix24APIVersion.V3,
+        method="crm.item.crm.deal.update",
         params={"id": 123, "fields": {"TITLE": "Updated"}},
         idempotency_key="operation-123",
     )
@@ -121,7 +117,6 @@ async def test_call_rejects_idempotency_key_for_rest_v2(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
             idempotency_key="operation-123",
         )
 
@@ -148,7 +143,6 @@ async def test_call_detects_rest_v2_error(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
         )
 
     assert exc_info.value.error_code == "ACCESS_DENIED"
@@ -179,8 +173,7 @@ async def test_call_detects_rest_v3_error(
         await rest_client.call(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
-            method="crm.item.update",
-            version=Bitrix24APIVersion.V3,
+            method="crm.deal.update",
         )
 
     assert exc_info.value.error_code == "VALIDATION_ERROR"
@@ -208,7 +201,6 @@ async def test_call_detects_invalid_json(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
         )
 
     assert exc_info.value.error_code == "INVALID_JSON"
@@ -230,7 +222,6 @@ async def test_call_rejects_non_object_json(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
         )
 
     assert exc_info.value.error_code == "INVALID_RESPONSE"
@@ -256,7 +247,6 @@ async def test_call_detects_http_error_with_non_json_body(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
         )
 
     assert exc_info.value.error_code == "HTTP_ERROR"
@@ -290,7 +280,6 @@ async def test_call_detects_http_transport_error(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
         )
 
     assert exc_info.value.error_code == "HTTP_TRANSPORT_ERROR"
@@ -306,6 +295,26 @@ async def test_call_rejects_auth_in_params(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="test-token",
             method="event.get",
-            version=Bitrix24APIVersion.V2,
             params={"auth": "another-token"},
         )
+
+
+def test_resolve_version_for_rest_v3(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """Known REST 3.0 methods use REST API 3.0."""
+    assert rest_client._resolve_version("crm.deal.get") == Bitrix24APIVersion.V3
+
+
+def test_resolve_version_for_rest_v2(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """Known legacy methods use REST API 2.0."""
+    assert rest_client._resolve_version("bizproc.robot.add") == Bitrix24APIVersion.V2
+
+
+def test_resolve_version_defaults_to_rest_v2(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """Unknown methods use REST API 2.0 by default."""
+    assert rest_client._resolve_version("unknown.method") == Bitrix24APIVersion.V2

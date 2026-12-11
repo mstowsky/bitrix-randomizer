@@ -4,7 +4,6 @@ import logging
 
 from app.integrations.bitrix24.client import (
     Bitrix24APIError,
-    Bitrix24APIVersion,
     Bitrix24RESTClient,
 )
 
@@ -46,7 +45,6 @@ class Bitrix24RobotClient:
             client_endpoint=client_endpoint,
             access_token=access_token,
             method=method,
-            version=Bitrix24APIVersion.V2,
             params=params,
         )
 

@@ -4,10 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.integrations.bitrix24.client import (
-    Bitrix24APIError,
-    Bitrix24APIVersion,
-)
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robots import (
     Bitrix24RobotAPIError,
     Bitrix24RobotClient,
@@ -56,7 +53,6 @@ async def test_add_robot_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="bizproc.robot.add",
-        version=Bitrix24APIVersion.V2,
         params=robot_params,
     )
 
@@ -178,7 +174,6 @@ async def test_list_robots_success(robot_client: Bitrix24RobotClient) -> None:
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="bizproc.robot.list",
-        version=Bitrix24APIVersion.V2,
         params=None,
     )
 
@@ -222,7 +217,6 @@ async def test_update_robot_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="bizproc.robot.update",
-        version=Bitrix24APIVersion.V2,
         params={
             "CODE": "bitrix_randomizer",
             "FIELDS": fields,

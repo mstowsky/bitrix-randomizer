@@ -4,10 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.integrations.bitrix24.client import (
-    Bitrix24APIError,
-    Bitrix24APIVersion,
-)
+from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.events import Bitrix24EventClient
 
 
@@ -41,7 +38,6 @@ async def test_get_event_handlers(
         client_endpoint="https://example.bitrix24.ru/rest/",
         access_token="access-token",
         method="event.get",
-        version=Bitrix24APIVersion.V2,
         params=None,
     )
 
@@ -95,7 +91,6 @@ async def test_bind_event(
         client_endpoint="https://example.bitrix24.ru/rest/",
         access_token="access-token",
         method="event.bind",
-        version=Bitrix24APIVersion.V2,
         params={
             "event": "ONAPPUNINSTALL",
             "handler": "https://example.com/events",

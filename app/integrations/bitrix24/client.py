@@ -40,6 +40,32 @@ class Bitrix24APIError(Exception):
 class Bitrix24RESTClient:
     """Shared HTTP client for Bitrix24 REST API versions 2.0 and 3.0."""
 
+    # REST API version for each confirmed method.
+    # Methods absent from this registry use REST API 2.0.
+    API_VERSION_BY_METHOD = {
+        # REST API 3.0
+        "crm.deal.get": Bitrix24APIVersion.V3,
+        "crm.deal.update": Bitrix24APIVersion.V3,
+        "crm.deal.field.list": Bitrix24APIVersion.V3,
+        # REST API 2.0
+        "event.get": Bitrix24APIVersion.V2,
+        "event.bind": Bitrix24APIVersion.V2,
+        "bizproc.robot.add": Bitrix24APIVersion.V2,
+        "bizproc.robot.update": Bitrix24APIVersion.V2,
+        "bizproc.robot.list": Bitrix24APIVersion.V2,
+        "bizproc.event.send": Bitrix24APIVersion.V2,
+    }
+
+    DEFAULT_API_VERSION = Bitrix24APIVersion.V2
+
+    @classmethod
+    def _resolve_version(cls, method: str) -> Bitrix24APIVersion:
+        """Resolve the REST API version for a method."""
+        return cls.API_VERSION_BY_METHOD.get(
+            method,
+            cls.DEFAULT_API_VERSION,
+        )
+
     def __init__(self, timeout: float = 15.0) -> None:
         if timeout <= 0:
             raise ValueError("Timeout must be greater than zero.")
@@ -102,7 +128,6 @@ class Bitrix24RESTClient:
         client_endpoint: str,
         access_token: str,
         method: str,
-        version: Bitrix24APIVersion,
         params: dict[str, object] | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, object]:
@@ -113,6 +138,7 @@ class Bitrix24RESTClient:
         if params and "auth" in params:
             raise ValueError("Request parameters must not contain auth.")
 
+        version = self._resolve_version(method)
         url = self._build_url(client_endpoint, method, version)
 
         payload: dict[str, object] = dict(params or {})

@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.integrations.bitrix24.client import Bitrix24APIVersion
 from app.integrations.bitrix24.crm import Bitrix24CRMClient
 
 
@@ -41,7 +40,6 @@ async def test_get_deal_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="crm.deal.get",
-        version=Bitrix24APIVersion.V3,
         params={
             "id": 123,
             "select": ["id", "title", "stageId", "UF_CRM_123456"],
@@ -138,7 +136,6 @@ async def test_update_deal_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="crm.deal.update",
-        version=Bitrix24APIVersion.V3,
         params={
             "id": 123,
             "fields": fields,
@@ -225,7 +222,6 @@ async def test_list_deal_custom_fields_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="crm.deal.field.custom.list",
-        version=Bitrix24APIVersion.V3,
         params={
             "select": [
                 "id",
