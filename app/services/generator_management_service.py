@@ -1,5 +1,6 @@
 """Service for managing saved generators."""
 
+import re
 from copy import deepcopy
 from uuid import UUID
 
@@ -182,7 +183,7 @@ class GeneratorManagementService:
         if source is None:
             return None
 
-        base_name = source.name
+        base_name = re.sub(r" \(копия(?: \d+)?\)$", "", source.name)
 
         suffix_number = 1
 

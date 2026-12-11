@@ -310,6 +310,36 @@ def test_copy_generator(
     db.refresh.assert_called_once_with(result)
 
 
+@pytest.mark.parametrize(
+    "source_name",
+    [
+        "Numbers (копия)",
+        "Numbers (копия 2)",
+        "Numbers (копия 3)",
+    ],
+)
+def test_copy_generator_uses_original_name(
+    service: GeneratorManagementService,
+    repository: MagicMock,
+    number_generator: Generator,
+    source_name: str,
+) -> None:
+    """Copying an existing copy uses the original generator name."""
+    number_generator.name = source_name
+    repository.get_by_id.return_value = number_generator
+
+    # The first candidate already exists; the second one is available.
+    repository.name_exists.side_effect = [True, False]
+
+    result = service.copy_generator(
+        number_generator.portal_id,
+        uuid4(),
+    )
+
+    assert result is not None
+    assert result.name == "Numbers (копия 2)"
+
+
 def test_copy_generator_respects_name_limit(
     service: GeneratorManagementService,
     repository: MagicMock,
