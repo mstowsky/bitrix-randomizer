@@ -317,3 +317,10 @@ def test_resolve_version_defaults_to_rest_v2(
 ) -> None:
     """Unknown methods use REST API 2.0 by default."""
     assert rest_client._resolve_version("unknown.method") == Bitrix24APIVersion.V2
+
+
+def test_resolve_version_for_crm_custom_fields(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """CRM custom field methods use REST API 3.0."""
+    assert rest_client._resolve_version("crm.deal.field.custom.list") == Bitrix24APIVersion.V3
