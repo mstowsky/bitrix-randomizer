@@ -45,19 +45,18 @@ def test_build_url_for_rest_v2() -> None:
     url = Bitrix24RESTClient._build_url(
         "https://example.bitrix24.com/rest/",
         "event.get",
+        Bitrix24APIVersion.V2,
     )
 
     assert url == "https://example.bitrix24.com/rest/event.get"
 
-
-def test_build_url_for_rest_v3() -> None:
-    """Build a REST 3.0 URL from the existing client endpoint."""
     url = Bitrix24RESTClient._build_url(
         "https://example.bitrix24.com/rest/",
-        "crm.item.get",
+        "crm.deal.get",
+        Bitrix24APIVersion.V3,
     )
 
-    assert url == "https://example.bitrix24.com/rest/api/crm.item.get"
+    assert url == "https://example.bitrix24.com/rest/api/crm.deal.get"
 
 
 @pytest.mark.asyncio
@@ -99,7 +98,7 @@ async def test_call_sends_idempotency_key_for_rest_v3(
     await rest_client.call(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="test-token",
-        method="crm.item.crm.deal.update",
+        method="crm.deal.update",
         params={"id": 123, "fields": {"TITLE": "Updated"}},
         idempotency_key="operation-123",
     )
