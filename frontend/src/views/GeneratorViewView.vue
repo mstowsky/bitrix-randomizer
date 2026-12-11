@@ -93,7 +93,8 @@ function goBack() {
 function openEditGenerator() {
   router.push({
     name: 'generator-edit',
-    params: { id: generator.value.id }
+    params: { id: generator.value.id },
+    query: { returnTo: 'generator-view' }
   })
 }
 
@@ -266,7 +267,14 @@ onMounted(loadGenerator)
               <div v-if="getEnabledCases(generator.config).length" class="space-y-2">
                 <p class="text-sm text-description">Регистр букв</p>
 
-                <ul class="list-disc space-y-1 pl-5 text-default">
+                <p
+                  v-if="getEnabledCases(generator.config).some((item) => item.key === 'both')"
+                  class="text-default"
+                >
+                  Оба регистра
+                </p>
+
+                <ul v-else class="list-disc space-y-1 pl-5 text-default">
                   <li v-for="item in getEnabledCases(generator.config)" :key="item.key">
                     {{ item.label }}
                   </li>

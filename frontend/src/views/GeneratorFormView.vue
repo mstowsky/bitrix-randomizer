@@ -161,7 +161,14 @@ async function saveGenerator() {
       })
     }
 
-    await router.push({ name: 'generators' })
+    if (route.query.returnTo === 'generator-view' && isEdit.value) {
+      await router.push({
+        name: 'generator-view',
+        params: { id: generatorId.value }
+      })
+    } else {
+      await router.push({ name: 'generators' })
+    }
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось сохранить генератор.'
   } finally {
@@ -171,7 +178,14 @@ async function saveGenerator() {
 
 // Возвращаемся к списку генераторов.
 function cancel() {
-  router.push({ name: 'generators' })
+  if (route.query.returnTo === 'generator-view' && isEdit.value) {
+    router.push({
+      name: 'generator-view',
+      params: { id: generatorId.value }
+    })
+  } else {
+    router.push({ name: 'generators' })
+  }
 }
 
 onMounted(loadGenerator)
