@@ -15,7 +15,10 @@ from app.schemas.generator import (
     GeneratorResponse,
     GeneratorUpdate,
 )
-from app.services.generator_management_service import GeneratorManagementService
+from app.services.generator_management_service import (
+    DuplicateGeneratorNameError,
+    GeneratorManagementService,
+)
 from app.services.generator_service import GeneratorService
 
 router = APIRouter(prefix="/api/generators", tags=["generators"])
@@ -77,10 +80,17 @@ async def create_generator(
     """Create a generator for the current portal."""
     service = GeneratorManagementService(db)
 
-    generator = service.create_generator(
-        portal_id=portal.id,
-        data=data,
-    )
+    try:
+        generator = service.create_generator(
+            portal_id=portal.id,
+            data=data,
+        )
+    except DuplicateGeneratorNameError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
+        fr
 
     return generator
 
@@ -104,6 +114,11 @@ async def update_generator(
             generator_id=generator_id,
             data=data,
         )
+    except DuplicateGeneratorNameError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -132,10 +147,16 @@ async def copy_generator(
     """Copy a generator belonging to the current portal."""
     service = GeneratorManagementService(db)
 
-    generator = service.copy_generator(
-        portal_id=portal.id,
-        generator_id=generator_id,
-    )
+    try:
+        generator = service.copy_generator(
+            portal_id=portal.id,
+            generator_id=generator_id,
+        )
+    except DuplicateGeneratorNameError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
 
     if generator is None:
         raise HTTPException(

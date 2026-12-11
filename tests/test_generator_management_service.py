@@ -36,6 +36,8 @@ def service(db: MagicMock, repository: MagicMock) -> GeneratorManagementService:
     ):
         result = GeneratorManagementService(db)
 
+    repository.name_exists.return_value = False
+
     return result
 
 

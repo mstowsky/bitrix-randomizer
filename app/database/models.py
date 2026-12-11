@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
 
+
 class Portal(Base):
     """Connected Bitrix24 portal."""
 
