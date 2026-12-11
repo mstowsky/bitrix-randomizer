@@ -72,6 +72,11 @@ async def get_generator(
     response_model=GeneratorResponse,
     status_code=status.HTTP_201_CREATED,
 )
+@router.post(
+    "",
+    response_model=GeneratorResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_generator(
     data: GeneratorCreate,
     portal: Portal = CURRENT_PORTAL_DEPENDENCY,
@@ -89,8 +94,7 @@ async def create_generator(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
-        )
-        fr
+        ) from exc
 
     return generator
 

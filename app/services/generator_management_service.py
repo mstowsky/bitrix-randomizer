@@ -3,6 +3,7 @@
 from copy import deepcopy
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import Generator
@@ -13,10 +14,11 @@ from app.schemas.generator import (
     NumberConfig,
     TextConfig,
 )
-from sqlalchemy.exc import IntegrityError
+
 
 class DuplicateGeneratorNameError(ValueError):
     """Raised when a portal already has an active generator with this name."""
+
 
 class GeneratorManagementService:
     """Manage saved generators and their configurations."""
@@ -39,9 +41,7 @@ class GeneratorManagementService:
             name,
             exclude_generator_id=exclude_generator_id,
         ):
-            raise DuplicateGeneratorNameError(
-                "Генератор с таким названием уже существует."
-            )
+            raise DuplicateGeneratorNameError("Генератор с таким названием уже существует.")
 
     def _is_duplicate_name_error(self, error: IntegrityError) -> bool:
         """Identify a violation of the generator name unique index."""
@@ -49,9 +49,8 @@ class GeneratorManagementService:
         diagnostic = getattr(original_error, "diag", None)
         constraint_name = getattr(diagnostic, "constraint_name", None)
 
-        return (
-            constraint_name == self.UNIQUE_NAME_INDEX
-            or self.UNIQUE_NAME_INDEX in str(original_error)
+        return constraint_name == self.UNIQUE_NAME_INDEX or self.UNIQUE_NAME_INDEX in str(
+            original_error
         )
 
     def __init__(self, db: Session) -> None:
@@ -78,6 +77,8 @@ class GeneratorManagementService:
     ) -> Generator:
         """Create a new generator for a portal."""
         try:
+            self._ensure_name_available(portal_id, data.name)
+
             generator = Generator(
                 portal_id=portal_id,
                 name=data.name,
@@ -85,24 +86,25 @@ class GeneratorManagementService:
                 config=data.config.model_dump(mode="json"),
             )
 
-            self._ensure_name_available(portal_id, data.name)
             self.repository.create(generator)
             self.db.commit()
             self.db.refresh(generator)
 
             return generator
-            except IntegrityError as exc:
-                self.db.rollback()
 
-                if self._is_duplicate_name_error(exc):
-                    raise DuplicateGeneratorNameError(
-                        "Генератор с таким названием уже существует."
-                    ) from exc
+        except IntegrityError as exc:
+            self.db.rollback()
 
-                raise
-            except Exception:
-                self.db.rollback()
-                raise
+            if self._is_duplicate_name_error(exc):
+                raise DuplicateGeneratorNameError(
+                    "Генератор с таким названием уже существует."
+                ) from exc
+
+            raise
+
+        except Exception:
+            self.db.rollback()
+            raise
 
     def update_generator(
         self,
@@ -154,18 +156,20 @@ class GeneratorManagementService:
             self.db.refresh(updated_generator)
 
             return updated_generator
-            except IntegrityError as exc:
-                self.db.rollback()
 
-                if self._is_duplicate_name_error(exc):
-                    raise DuplicateGeneratorNameError(
-                        "Генератор с таким названием уже существует."
-                    ) from exc
+        except IntegrityError as exc:
+            self.db.rollback()
 
-                raise
-            except Exception:
-                self.db.rollback()
-                raise
+            if self._is_duplicate_name_error(exc):
+                raise DuplicateGeneratorNameError(
+                    "Генератор с таким названием уже существует."
+                ) from exc
+
+            raise
+
+        except Exception:
+            self.db.rollback()
+            raise
 
     def copy_generator(
         self,
@@ -183,11 +187,7 @@ class GeneratorManagementService:
         suffix_number = 1
 
         while True:
-            suffix = (
-                self.COPY_SUFFIX
-                if suffix_number == 1
-                else f" (копия {suffix_number})"
-            )
+            suffix = self.COPY_SUFFIX if suffix_number == 1 else f" (копия {suffix_number})"
 
             available_name_length = self.MAX_NAME_LENGTH - len(suffix)
             copy_name = f"{base_name[:available_name_length]}{suffix}"
