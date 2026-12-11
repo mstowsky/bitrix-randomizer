@@ -325,7 +325,7 @@ onMounted(async () => {
                 <td class="px-4 py-4 font-medium">
                   <button
                     type="button"
-                    class="text-default underline-offset-4 hover:underline focus-visible:underline"
+                    class="cursor-pointer text-default underline-offset-4 hover:underline focus-visible:underline"
                     @click="openViewGenerator(generator)"
                   >
                     {{ generator.name }}
@@ -395,7 +395,7 @@ onMounted(async () => {
               <h2 class="text-base font-semibold">
                 <button
                   type="button"
-                  class="text-default text-left underline-offset-4 hover:underline focus-visible:underline"
+                  class="cursor-pointer text-default text-left underline-offset-4 hover:underline focus-visible:underline"
                   @click="openViewGenerator(generator)"
                 >
                   {{ generator.name }}

@@ -11,6 +11,7 @@ const generatorId = computed(() => route.params.id)
 const generator = ref(null)
 const loading = ref(true)
 const errorMessage = ref('')
+const actionInProgress = ref(null)
 
 function getTypeLabel(type) {
   return type === 'number' ? 'Случайное число' : 'Случайный текст'
@@ -45,15 +46,17 @@ function getEnabledCharacterGroups(config) {
     { key: 'use_special_chars', label: 'Специальные символы' }
   ]
 
-  const selected = groups.filter((group) => config[group.key])
-
-  // Если ничего не выбрано, генератор использует все группы.
-  return selected.length > 0 ? selected : groups
+  return groups.filter((group) => config[group.key])
 }
 
 // Возвращаем фактически используемый регистр букв.
 function getEnabledCases(config) {
-  const hasLetters = config.use_russian || config.use_english
+  const hasSelectedGroups =
+    config.use_russian || config.use_english || config.use_digits || config.use_special_chars
+
+  // Если группы не выбраны, используются все,
+  // включая русские и английские буквы.
+  const hasLetters = !hasSelectedGroups || config.use_russian || config.use_english
 
   if (!hasLetters) {
     return []
@@ -67,7 +70,7 @@ function getEnabledCases(config) {
   const selected = cases.filter((item) => config[item.key])
 
   // Если регистр не выбран, используются оба варианта.
-  return selected.length > 0 ? selected : cases
+  return selected.length > 0 ? selected : [{ key: 'both', label: 'Оба регистра' }]
 }
 
 async function loadGenerator() {
@@ -85,6 +88,62 @@ async function loadGenerator() {
 
 function goBack() {
   router.push({ name: 'generators' })
+}
+
+function openEditGenerator() {
+  router.push({
+    name: 'generator-edit',
+    params: { id: generator.value.id }
+  })
+}
+
+async function copyGenerator() {
+  if (actionInProgress.value || !generator.value) {
+    return
+  }
+
+  actionInProgress.value = 'copy'
+  errorMessage.value = ''
+
+  try {
+    const copied = await generatorsApi.copy(generator.value.id)
+
+    await router.push({
+      name: 'generator-edit',
+      params: { id: copied.id }
+    })
+  } catch (error) {
+    errorMessage.value = error.message || 'Не удалось скопировать генератор.'
+  } finally {
+    actionInProgress.value = null
+  }
+}
+
+async function deleteGenerator() {
+  if (actionInProgress.value || !generator.value) {
+    return
+  }
+
+  const confirmed = window.confirm(
+    `Удалить генератор «${generator.value.name}»?\n\nОн исчезнет из списка.`
+  )
+
+  if (!confirmed) {
+    return
+  }
+
+  actionInProgress.value = 'delete'
+  errorMessage.value = ''
+
+  try {
+    await generatorsApi.delete(generator.value.id)
+
+    await router.push({ name: 'generators' })
+  } catch (error) {
+    errorMessage.value = error.message || 'Не удалось удалить генератор.'
+  } finally {
+    actionInProgress.value = null
+  }
 }
 
 onMounted(loadGenerator)
@@ -190,7 +249,14 @@ onMounted(loadGenerator)
               <div class="space-y-2">
                 <p class="text-sm text-description">Используемые группы символов</p>
 
-                <ul class="list-disc space-y-1 pl-5 text-default">
+                <p
+                  v-if="getEnabledCharacterGroups(generator.config).length === 0"
+                  class="text-default"
+                >
+                  Все символы
+                </p>
+
+                <ul v-else class="list-disc space-y-1 pl-5 text-default">
                   <li v-for="group in getEnabledCharacterGroups(generator.config)" :key="group.key">
                     {{ group.label }}
                   </li>
@@ -209,10 +275,36 @@ onMounted(loadGenerator)
             </template>
           </div>
 
-          <!-- Возврат к списку -->
-          <div class="flex justify-end border-t border-muted pt-5">
+          <!-- Действия с генератором -->
+          <div class="flex flex-wrap justify-end gap-2 border-t border-muted pt-5">
             <B24Button color="air-secondary-no-accent" @click="goBack">
               К списку генераторов
+            </B24Button>
+
+            <B24Button
+              color="air-secondary-no-accent"
+              :disabled="Boolean(actionInProgress)"
+              @click="openEditGenerator"
+            >
+              Изменить
+            </B24Button>
+
+            <B24Button
+              color="air-secondary-no-accent"
+              :loading="actionInProgress === 'copy'"
+              :disabled="Boolean(actionInProgress)"
+              @click="copyGenerator"
+            >
+              Копировать
+            </B24Button>
+
+            <B24Button
+              color="air-secondary-alert"
+              :loading="actionInProgress === 'delete'"
+              :disabled="Boolean(actionInProgress)"
+              @click="deleteGenerator"
+            >
+              Удалить
             </B24Button>
           </div>
         </div>
