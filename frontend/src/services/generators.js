@@ -33,5 +33,12 @@ export const generatorsApi = {
     return apiRequest(`/api/generators/${id}`, {
       method: 'DELETE'
     })
+  },
+
+  preview(data) {
+    return apiRequest('/api/generators/preview', {
+      method: 'POST',
+      body: data
+    })
   }
 }

@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { generatorsApi } from '../services/generators'
 
 const route = useRoute()
 const router = useRouter()
+
+const previewLoading = ref(false)
+const previewResult = ref(null)
+const previewErrorMessage = ref('')
 
 // Определяем режим работы формы.
 const isEdit = computed(() => route.name === 'generator-edit')
@@ -59,18 +63,12 @@ function getConfig() {
   return form.type === 'number' ? getNumberConfig() : getTextConfig()
 }
 
-// Проверяем введённые данные до отправки на сервер.
-function validateForm() {
-  if (!form.name.trim()) {
-    return 'Введите название генератора.'
-  }
-
-  if (form.name.trim().length > 255) {
-    return 'Название не должно превышать 255 символов.'
-  }
-
+// Проверяем параметры генерации до отправки на сервер.
+function validateConfig() {
   if (form.type === 'number') {
     if (
+      form.min_value === '' ||
+      form.max_value === '' ||
       !Number.isSafeInteger(Number(form.min_value)) ||
       !Number.isSafeInteger(Number(form.max_value))
     ) {
@@ -94,6 +92,68 @@ function validateForm() {
 
   return ''
 }
+
+/// Проверяем всю форму перед сохранением.
+function validateForm() {
+  if (!form.name.trim()) {
+    return 'Введите название генератора.'
+  }
+
+  if (form.name.trim().length > 255) {
+    return 'Название не должно превышать 255 символов.'
+  }
+
+  return validateConfig()
+}
+
+// Выполняем тестовую генерацию без сохранения генератора.
+async function previewGenerator() {
+  if (previewLoading.value || saving.value || loading.value) {
+    return
+  }
+
+  previewErrorMessage.value = validateConfig()
+  previewResult.value = null
+
+  if (previewErrorMessage.value) {
+    return
+  }
+
+  previewLoading.value = true
+
+  try {
+    const response = await generatorsApi.preview({
+      type: form.type,
+      config: getConfig()
+    })
+
+    previewResult.value = response.result
+  } catch (error) {
+    previewErrorMessage.value = error.message || 'Не удалось выполнить тестовую генерацию.'
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+// Сбрасываем предыдущий результат при изменении настроек.
+watch(
+  () => [
+    form.type,
+    form.min_value,
+    form.max_value,
+    form.length,
+    form.use_russian,
+    form.use_english,
+    form.use_digits,
+    form.use_special_chars,
+    form.use_uppercase,
+    form.use_lowercase
+  ],
+  () => {
+    previewResult.value = null
+    previewErrorMessage.value = ''
+  }
+)
 
 // Заполняем форму полученными с сервера данными.
 function populateForm(generator) {
@@ -416,6 +476,49 @@ onMounted(loadGenerator)
                     Если ни один вариант не выбран, будут использоваться оба регистра.
                   </p>
                 </fieldset>
+              </div>
+            </div>
+
+            <!-- Предварительная генерация -->
+            <div class="space-y-4 border-t border-muted pt-5">
+              <div>
+                <h2 class="text-base font-semibold text-default">Тестовая генерация</h2>
+
+                <p class="mt-1 text-sm text-description">
+                  Проверьте работу генератора с текущими настройками. Результат не сохраняется.
+                </p>
+              </div>
+
+              <B24Button
+                type="button"
+                color="air-secondary-no-accent"
+                :loading="previewLoading"
+                :disabled="previewLoading || saving"
+                @click="previewGenerator"
+              >
+                Протестировать
+              </B24Button>
+
+              <!-- Результат генерации -->
+              <div
+                v-if="previewResult !== null"
+                class="rounded-lg border border-muted bg-(--ui-color-background-secondary) p-4"
+              >
+                <p class="text-sm text-description">Результат генерации</p>
+
+                <p class="mt-2 break-all font-mono text-lg font-semibold text-default">
+                  {{ previewResult }}
+                </p>
+              </div>
+
+              <!-- Ошибка генерации -->
+              <div
+                v-if="previewErrorMessage"
+                class="rounded-lg border border-(--ui-color-accent-main-alert) p-4"
+              >
+                <p class="text-sm text-default">
+                  {{ previewErrorMessage }}
+                </p>
               </div>
             </div>
 
