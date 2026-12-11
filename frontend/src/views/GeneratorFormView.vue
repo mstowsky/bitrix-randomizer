@@ -178,7 +178,7 @@ onMounted(loadGenerator)
 </script>
 
 <template>
-  <section class="space-y-6">
+  <section class="flex h-full min-h-0 flex-col gap-6">
     <!-- Заголовок страницы -->
     <div>
       <h1 class="text-2xl font-semibold text-default">
@@ -194,232 +194,235 @@ onMounted(loadGenerator)
       </p>
     </div>
 
-    <!-- Загрузка данных -->
-    <B24Card v-if="loading">
-      <div class="flex items-center justify-center gap-3 py-12">
-        <div
-          class="h-6 w-6 animate-spin rounded-full border-2 border-current border-r-transparent"
-        />
+    <!-- Прокручиваемая область формы -->
+    <div class="min-h-0 flex-1 overflow-y-auto pb-2">
+      <!-- Загрузка данных -->
+      <B24Card v-if="loading">
+        <div class="flex items-center justify-center gap-3 py-12">
+          <div
+            class="h-6 w-6 animate-spin rounded-full border-2 border-current border-r-transparent"
+          />
 
-        <span class="text-sm text-description">Загружаем генератор...</span>
-      </div>
-    </B24Card>
-
-    <template v-else>
-      <!-- Ошибка -->
-      <B24Card v-if="errorMessage" class="border border-(--ui-color-accent-main-alert)">
-        <p class="text-sm text-default">
-          {{ errorMessage }}
-        </p>
+          <span class="text-sm text-description">Загружаем генератор...</span>
+        </div>
       </B24Card>
 
-      <!-- Основная форма -->
-      <B24Card>
-        <form class="space-y-6" @submit.prevent="saveGenerator">
-          <!-- Название -->
-          <div class="space-y-2">
-            <label for="generator-name" class="block text-sm font-medium text-default">
-              Название генератора
-            </label>
+      <template v-else>
+        <!-- Ошибка -->
+        <B24Card v-if="errorMessage" class="border border-(--ui-color-accent-main-alert)">
+          <p class="text-sm text-default">
+            {{ errorMessage }}
+          </p>
+        </B24Card>
 
-            <input
-              id="generator-name"
-              v-model="form.name"
-              type="text"
-              maxlength="255"
-              required
-              placeholder="Например, Случайное число"
-              class="w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
-            />
-          </div>
-
-          <!-- Тип генератора -->
-          <div class="space-y-2">
-            <label for="generator-type" class="block text-sm font-medium text-default">
-              Тип генератора
-            </label>
-
-            <select
-              id="generator-type"
-              v-model="form.type"
-              :disabled="isEdit"
-              class="w-[30ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary) disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <option value="number">Случайное число</option>
-              <option value="text">Случайный текст</option>
-            </select>
-
-            <p v-if="form.type === 'number'" class="text-xs text-description">
-              Генератор создаёт случайное целое число, включая граничные значения.
-            </p>
-
-            <p v-else class="text-xs text-description">
-              Генератор создаёт случайный текст заданной длины из выбранных групп символов.
-            </p>
-
-            <p v-if="isEdit" class="text-xs text-description">
-              Тип существующего генератора изменить нельзя.
-            </p>
-          </div>
-
-          <!-- Параметры числового генератора -->
-          <div v-if="form.type === 'number'" class="space-y-4 border-t border-muted pt-5">
-            <h2 class="text-base font-semibold text-default">Параметры генерации</h2>
-
-            <div class="flex flex-col gap-4">
-              <div class="space-y-2">
-                <label for="min-value" class="block text-sm font-medium text-default">
-                  Минимальное значение
-                </label>
-
-                <input
-                  id="min-value"
-                  v-model.number="form.min_value"
-                  type="number"
-                  step="1"
-                  required
-                  class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
-                />
-              </div>
-
-              <div class="space-y-2">
-                <label for="max-value" class="block text-sm font-medium text-default">
-                  Максимальное значение
-                </label>
-
-                <input
-                  id="max-value"
-                  v-model.number="form.max_value"
-                  type="number"
-                  step="1"
-                  required
-                  class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
-                />
-              </div>
-            </div>
-          </div>
-
-          <!-- Параметры текстового генератора -->
-          <div v-if="form.type === 'text'" class="space-y-5 border-t border-muted pt-5">
-            <h2 class="text-base font-semibold text-default">Параметры генерации</h2>
-
-            <!-- Длина текста -->
+        <!-- Основная форма -->
+        <B24Card>
+          <form class="space-y-6" @submit.prevent="saveGenerator">
+            <!-- Название -->
             <div class="space-y-2">
-              <label for="text-length" class="block text-sm font-medium text-default">
-                Длина текста
+              <label for="generator-name" class="block text-sm font-medium text-default">
+                Название генератора
               </label>
 
               <input
-                id="text-length"
-                v-model.number="form.length"
-                type="number"
-                min="1"
-                max="2048"
-                step="1"
+                id="generator-name"
+                v-model="form.name"
+                type="text"
+                maxlength="255"
                 required
-                class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+                placeholder="Например, Случайное число"
+                class="w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
               />
-
-              <p class="text-xs text-description">От 1 до 2048 символов.</p>
             </div>
 
-            <!-- Настройки символов и регистра -->
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <!-- Набор символов -->
-              <fieldset class="space-y-3">
-                <legend class="text-sm font-medium text-default">Набор символов</legend>
+            <!-- Тип генератора -->
+            <div class="space-y-2">
+              <label for="generator-type" class="block text-sm font-medium text-default">
+                Тип генератора
+              </label>
 
-                <div class="flex flex-col gap-3">
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_russian"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Русские буквы (А, Б, В)
-                  </label>
+              <select
+                id="generator-type"
+                v-model="form.type"
+                :disabled="isEdit"
+                class="w-[30ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary) disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="number">Случайное число</option>
+                <option value="text">Случайный текст</option>
+              </select>
 
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_english"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Английские буквы (A, B, C)
-                  </label>
+              <p v-if="form.type === 'number'" class="text-xs text-description">
+                Генератор создаёт случайное целое число, включая граничные значения.
+              </p>
 
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_digits"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Цифры (1, 2, 3)
-                  </label>
+              <p v-else class="text-xs text-description">
+                Генератор создаёт случайный текст заданной длины из выбранных групп символов.
+              </p>
 
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_special_chars"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Специальные символы (!, ?, #)
-                  </label>
-                </div>
-
-                <p class="text-xs text-description">
-                  Если ничего не выбрано, будут использоваться все четыре группы символов.
-                </p>
-              </fieldset>
-
-              <!-- Регистр букв -->
-              <fieldset class="space-y-3">
-                <legend class="text-sm font-medium text-default">Регистр букв</legend>
-
-                <div class="flex flex-col gap-3">
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_uppercase"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Заглавные буквы (А, Б, C)
-                  </label>
-
-                  <label class="flex items-center gap-2 text-sm text-default">
-                    <input
-                      v-model="form.use_lowercase"
-                      type="checkbox"
-                      class="size-4 accent-current"
-                    />
-                    Строчные буквы (а, б, c)
-                  </label>
-                </div>
-
-                <p class="text-xs text-description">
-                  Если ни один вариант не выбран, будут использоваться оба регистра.
-                </p>
-              </fieldset>
+              <p v-if="isEdit" class="text-xs text-description">
+                Тип существующего генератора изменить нельзя.
+              </p>
             </div>
-          </div>
 
-          <!-- Кнопки -->
-          <div class="flex flex-wrap justify-end gap-3 border-t border-muted pt-5">
-            <B24Button
-              type="button"
-              color="air-secondary-no-accent"
-              :disabled="saving"
-              @click="cancel"
-            >
-              Отмена
-            </B24Button>
+            <!-- Параметры числового генератора -->
+            <div v-if="form.type === 'number'" class="space-y-4 border-t border-muted pt-5">
+              <h2 class="text-base font-semibold text-default">Параметры генерации</h2>
 
-            <B24Button type="submit" color="air-primary" :loading="saving" :disabled="saving">
-              {{ saving ? 'Сохранение...' : 'Сохранить' }}
-            </B24Button>
-          </div>
-        </form>
-      </B24Card>
-    </template>
+              <div class="flex flex-col gap-4">
+                <div class="space-y-2">
+                  <label for="min-value" class="block text-sm font-medium text-default">
+                    Минимальное значение
+                  </label>
+
+                  <input
+                    id="min-value"
+                    v-model.number="form.min_value"
+                    type="number"
+                    step="1"
+                    required
+                    class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+                  />
+                </div>
+
+                <div class="space-y-2">
+                  <label for="max-value" class="block text-sm font-medium text-default">
+                    Максимальное значение
+                  </label>
+
+                  <input
+                    id="max-value"
+                    v-model.number="form.max_value"
+                    type="number"
+                    step="1"
+                    required
+                    class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Параметры текстового генератора -->
+            <div v-if="form.type === 'text'" class="space-y-5 border-t border-muted pt-5">
+              <h2 class="text-base font-semibold text-default">Параметры генерации</h2>
+
+              <!-- Длина текста -->
+              <div class="space-y-2">
+                <label for="text-length" class="block text-sm font-medium text-default">
+                  Длина текста
+                </label>
+
+                <input
+                  id="text-length"
+                  v-model.number="form.length"
+                  type="number"
+                  min="1"
+                  max="2048"
+                  step="1"
+                  required
+                  class="w-[10ch] max-w-full rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+                />
+
+                <p class="text-xs text-description">От 1 до 2048 символов.</p>
+              </div>
+
+              <!-- Настройки символов и регистра -->
+              <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <!-- Набор символов -->
+                <fieldset class="space-y-3">
+                  <legend class="text-sm font-medium text-default">Набор символов</legend>
+
+                  <div class="flex flex-col gap-3">
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_russian"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Русские буквы (А, Б, В)
+                    </label>
+
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_english"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Английские буквы (A, B, C)
+                    </label>
+
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_digits"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Цифры (1, 2, 3)
+                    </label>
+
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_special_chars"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Специальные символы (!, ?, #)
+                    </label>
+                  </div>
+
+                  <p class="text-xs text-description">
+                    Если ничего не выбрано, будут использоваться все четыре группы символов.
+                  </p>
+                </fieldset>
+
+                <!-- Регистр букв -->
+                <fieldset class="space-y-3">
+                  <legend class="text-sm font-medium text-default">Регистр букв</legend>
+
+                  <div class="flex flex-col gap-3">
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_uppercase"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Заглавные буквы (А, Б, C)
+                    </label>
+
+                    <label class="flex items-center gap-2 text-sm text-default">
+                      <input
+                        v-model="form.use_lowercase"
+                        type="checkbox"
+                        class="size-4 accent-current"
+                      />
+                      Строчные буквы (а, б, c)
+                    </label>
+                  </div>
+
+                  <p class="text-xs text-description">
+                    Если ни один вариант не выбран, будут использоваться оба регистра.
+                  </p>
+                </fieldset>
+              </div>
+            </div>
+
+            <!-- Кнопки -->
+            <div class="flex flex-wrap justify-end gap-3 border-t border-muted pt-5">
+              <B24Button
+                type="button"
+                color="air-secondary-no-accent"
+                :disabled="saving"
+                @click="cancel"
+              >
+                Отмена
+              </B24Button>
+
+              <B24Button type="submit" color="air-primary" :loading="saving" :disabled="saving">
+                {{ saving ? 'Сохранение...' : 'Сохранить' }}
+              </B24Button>
+            </div>
+          </form>
+        </B24Card>
+      </template>
+    </div>
   </section>
 </template>
