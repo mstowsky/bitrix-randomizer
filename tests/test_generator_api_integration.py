@@ -232,3 +232,78 @@ def test_preview_does_not_create_or_modify_database_records(integration_api) -> 
         ]
 
     assert after == before
+
+
+def test_generator_name_must_be_unique_within_portal(integration_api) -> None:
+    """An active generator name cannot be reused within the same portal."""
+    client, _, _, _, _ = integration_api
+
+    response = client.post(
+        "/api/generators",
+        json={
+            "name": "Portal A generator",
+            "type": "number",
+            "config": {"min_value": 1, "max_value": 100},
+        },
+    )
+
+    assert response.status_code == 409
+
+
+def test_generator_name_uniqueness_is_case_insensitive(integration_api) -> None:
+    """Generator names differing only by case are considered duplicates."""
+    client, _, _, _, _ = integration_api
+
+    response = client.post(
+        "/api/generators",
+        json={
+            "name": "PORTAL A GENERATOR",
+            "type": "number",
+            "config": {"min_value": 1, "max_value": 100},
+        },
+    )
+
+    assert response.status_code == 409
+
+
+def test_same_generator_name_is_allowed_in_different_portals(integration_api) -> None:
+    """Different portals may use the same generator name."""
+    client, _, _, portal_b, use_portal = integration_api
+
+    use_portal(portal_b)
+
+    response = client.post(
+        "/api/generators",
+        json={
+            "name": "Portal A generator",
+            "type": "number",
+            "config": {"min_value": 1, "max_value": 100},
+        },
+    )
+
+    assert response.status_code == 201
+
+
+def test_deleted_generator_name_can_be_reused(integration_api) -> None:
+    """A soft-deleted generator does not reserve its name."""
+    client, session_factory, portal_a, _, _ = integration_api
+    generator_a, _ = get_seeded_generators(session_factory)
+
+    delete_response = client.delete(
+        f"/api/generators/{generator_a.id}",
+    )
+
+    assert delete_response.status_code == 204
+
+    create_response = client.post(
+        "/api/generators",
+        json={
+            "name": "Portal A generator",
+            "type": "number",
+            "config": {"min_value": 1, "max_value": 100},
+        },
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.json()["name"] == "Portal A generator"
+    assert create_response.json()["id"] != str(generator_a.id)
