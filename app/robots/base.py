@@ -21,4 +21,5 @@ class RobotDefinition:
     code: str
     name: str
     description: str
+    settings_path: str
     handler: RobotHandler

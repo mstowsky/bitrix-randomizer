@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.services.portal_service import PortalService
+from fastapi import APIRouter, Depends, HTTPException, Query
+from app.robots.registry import get_robot
 
 router = APIRouter()
 
@@ -47,3 +49,15 @@ def installation_status(
     portal = PortalService(db).get_by_member_id(member_id)
 
     return {"ready": bool(portal is not None and portal.is_active and portal.installation_ready)}
+
+@router.api_route(
+    "/robots/settings/{robot_code}",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+)
+async def robot_settings_page(robot_code: str) -> FileResponse:
+    """Return the robot settings page for a registered robot."""
+    if get_robot(robot_code) is None:
+        raise HTTPException(status_code=404, detail="Unknown robot.")
+
+    return FileResponse(FRONTEND_DIR / "index.html")

@@ -29,6 +29,7 @@ from app.services.event_service import (
     Bitrix24EventService,
     InvalidApplicationToken,
 )
+from urllib.parse import urljoin
 
 router = APIRouter()
 DB_DEPENDENCY = Depends(get_db)
@@ -138,10 +139,10 @@ async def handle_bitrix24_event(
                     detail="Bitrix24 robot handler URL is not configured.",
                 )
 
-            if not settings.bitrix24_robot_settings_url:
+            if not settings.bitrix24_base_url:
                 raise HTTPException(
                     status_code=500,
-                    detail="Bitrix24 robot settings URL is not configured.",
+                    detail="Bitrix24 base URL is not configured.",
                 )
 
             # Verify the event against the fixed Bitrix24 authorization server.
@@ -207,7 +208,10 @@ async def handle_bitrix24_event(
                             },
                         },
                         "USE_PLACEMENT": "Y",
-                        "PLACEMENT_HANDLER": settings.bitrix24_robot_settings_url,
+                        "PLACEMENT_HANDLER": urljoin(
+                        f"{settings.bitrix24_base_url.rstrip('/')}/",
+                            robot.settings_path,
+                        ),
                     },
                 )
 

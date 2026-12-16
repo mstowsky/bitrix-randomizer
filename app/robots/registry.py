@@ -8,6 +8,7 @@ NUMBER_ROBOT = RobotDefinition(
     code="randomizer_number",
     name="Сгенерировать число",
     description="Генерация случайного числа",
+    settings_path="randomizer/robots/settings/randomizer_number#/robot-settings",
     handler=NumberRobotHandler(),
 )
 
@@ -15,6 +16,7 @@ TEXT_ROBOT = RobotDefinition(
     code="randomizer_text",
     name="Сгенерировать текст",
     description="Генерация случайного текста",
+    settings_path="randomizer/robots/settings/randomizer_text#/robot-settings",
     handler=TextRobotHandler(),
 )
 

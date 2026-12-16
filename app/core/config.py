@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     bitrix24_base_url: str = ""
     bitrix24_event_handler_url: str = ""
     bitrix24_robot_handler_url: str = ""
-    bitrix24_robot_settings_url: str = ""
 
     encryption_key: str
 
