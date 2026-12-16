@@ -27,6 +27,8 @@ class Bitrix24RobotClient:
         "FILTER",
         "USE_PLACEMENT",
         "PLACEMENT_HANDLER",
+        "PROPERTIES",
+        "RETURN_PROPERTIES",
     }
 
     def __init__(self, timeout: float = 15.0) -> None:

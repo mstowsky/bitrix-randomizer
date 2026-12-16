@@ -228,13 +228,13 @@ async def test_update_robot_success(
 async def test_update_robot_rejects_unsupported_fields(
     robot_client: Bitrix24RobotClient,
 ) -> None:
-    """Fields that could replace complete property sets are rejected."""
+    """Unsupported robot update fields are rejected."""
     with pytest.raises(ValueError, match="Unsupported robot update fields"):
         await robot_client.update_robot(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",
             code="bitrix_randomizer",
-            fields={"PROPERTIES": []},
+            fields={"UNSUPPORTED_FIELD": "value"},
         )
 
 

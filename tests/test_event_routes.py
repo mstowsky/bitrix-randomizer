@@ -148,7 +148,25 @@ def test_install_event_returns_200(client, installation_mocks):
                         ["crm", "CCrmDocumentDeal"],
                     ],
                 },
-                "USE_SUBSCRIPTION": "N",
+                "USE_SUBSCRIPTION": "Y",
+                "PROPERTIES": {
+                    "generator_id": {
+                        "Name": "Генератор",
+                        "Type": "string",
+                        "Required": "Y",
+                    },
+                    "target_field": {
+                        "Name": "Поле сделки",
+                        "Type": "string",
+                        "Required": "Y",
+                    },
+                },
+                "RETURN_PROPERTIES": {
+                    "generated_value": {
+                        "Name": "Сгенерированное значение",
+                        "Type": ("int" if robot.handler.result_type == "number" else "string"),
+                    },
+                },
             },
         )
         for robot in ROBOTS.values()
