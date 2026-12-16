@@ -14,11 +14,7 @@ from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.robots.registry import get_robot
 from app.schemas.generator import NumberConfig, TextConfig
 from app.schemas.robots import Bitrix24RobotRequest
-from app.services.result_delivery_service import (
-    DealFieldResultDelivery,
-    ResultUpdateError,
-    ResultVerificationError,
-)
+from app.services.result_delivery_service import DealFieldResultDelivery
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
@@ -111,6 +107,12 @@ async def handle_bitrix24_robot(
         raise HTTPException(
             status_code=422,
             detail="Unsupported CRM document type.",
+        )
+
+    if not robot_request.event_token.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Event token is required.",
         )
 
     service = Bitrix24RobotService(db)
@@ -282,6 +284,11 @@ async def handle_bitrix24_robot(
 
     delivery = DealFieldResultDelivery(service)
 
+    # Track each delivery channel independently.
+    field_delivery_error: Exception | None = None
+    event_delivery_error: Exception | None = None
+
+    # Channel 1: save the generated value to the selected CRM deal field.
     try:
         await delivery.deliver(
             portal=portal,
@@ -289,29 +296,67 @@ async def handle_bitrix24_robot(
             target_field=target_field,
             value=generated_value,
         )
-    except ResultUpdateError as exc:
+    except Exception as exc:
+        field_delivery_error = exc
         logger.exception(
-            "Failed to deliver generated value to CRM deal: deal_id=%s",
+            "Failed to deliver generated value to CRM deal: deal_id=%s, robot_code=%s",
             deal_id,
+            robot.code,
         )
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
-    except ResultVerificationError as exc:
-        logger.exception(
-            "Failed to verify delivered value in CRM deal: deal_id=%s",
+    else:
+        logger.info(
+            "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
             deal_id,
+            robot.code,
         )
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
 
-    logger.info(
-        "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
-        deal_id,
-        robot.code,
-    )
+    # Channel 2: return the same generated value to the business process.
+    # This attempt is performed even if CRM field delivery has failed.
+    try:
+        event_accepted = await service.send_event(
+            portal=portal,
+            event_token=robot_request.event_token,
+            return_values={
+                "generated_value": generated_value,
+            },
+            log_message="Генератор успешно выполнил работу.",
+        )
+
+        if not event_accepted:
+            raise ValueError(
+                "Bitrix24 did not accept generated output values.",
+            )
+
+    except Exception as exc:
+        event_delivery_error = exc
+        logger.exception(
+            "Failed to return generated value to Bitrix24 business process: "
+            "deal_id=%s, robot_code=%s",
+            deal_id,
+            robot.code,
+        )
+    else:
+        logger.info(
+            "Generated value successfully returned to business process: deal_id=%s, robot_code=%s",
+            deal_id,
+            robot.code,
+        )
+
+    # Report an error only after both delivery channels have been attempted.
+    if field_delivery_error is not None or event_delivery_error is not None:
+        logger.error(
+            "Robot result delivery partially or fully failed: "
+            "deal_id=%s, robot_code=%s, "
+            "field_delivery_success=%s, event_delivery_success=%s",
+            deal_id,
+            robot.code,
+            field_delivery_error is None,
+            event_delivery_error is None,
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="One or more result delivery channels failed.",
+        )
 
     return {"result": "success"}

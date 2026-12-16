@@ -38,6 +38,7 @@ def client():
 def robot_service_mock(monkeypatch):
     """Mock the CRM robot service and typed robot generators."""
     service = Mock()
+    service.send_event = AsyncMock(return_value=True)
 
     monkeypatch.setattr(
         "app.api.routes.robots.Bitrix24RobotService",
@@ -175,6 +176,7 @@ def configure_valid_robot_request(
     )
 
     robot_service_mock.update_deal = AsyncMock(return_value=True)
+    robot_service_mock.send_event = AsyncMock(return_value=True)
 
     return portal
 
@@ -239,6 +241,15 @@ def test_robot_request_generates_number_and_updates_deal(
         },
     )
 
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=portal,
+        event_token="test-event-token",
+        return_values={
+            "generated_value": TEST_GENERATED_NUMBER,
+        },
+        log_message="Генератор успешно выполнил работу.",
+    )
+
     assert robot_service_mock.get_deal.await_count == 2
 
     robot_service_mock.get_deal.assert_awaited_with(
@@ -283,6 +294,15 @@ def test_robot_request_generates_text_and_updates_deal(
         fields={
             TEST_TEXT_FIELD: TEST_GENERATED_TEXT,
         },
+    )
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=portal,
+        event_token="test-event-token",
+        return_values={
+            "generated_value": TEST_GENERATED_TEXT,
+        },
+        log_message="Генератор успешно выполнил работу.",
     )
 
     robot_service_mock.get_deal.assert_awaited_with(
@@ -559,7 +579,7 @@ def test_robot_request_with_update_api_error_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "Failed to update CRM deal.",
+        "detail": "One or more result delivery channels failed.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
@@ -581,7 +601,7 @@ def test_robot_request_with_failed_update_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "Bitrix24 did not confirm CRM deal update.",
+        "detail": "One or more result delivery channels failed.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
@@ -613,7 +633,7 @@ def test_robot_request_with_mismatched_saved_value_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "CRM deal update verification failed.",
+        "detail": "One or more result delivery channels failed.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once_with(
@@ -706,3 +726,153 @@ def test_number_robot_rejects_boolean_result(
     }
 
     robot_service_mock.update_deal.assert_not_awaited()
+
+
+def test_robot_request_with_event_send_api_error_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A Bitrix24 API error while returning output values is handled."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.send_event.side_effect = Bitrix24APIError(
+        method="bizproc.event.send",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Failed to return generated value to business process.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once()
+    assert robot_service_mock.get_deal.await_count == 2
+    robot_service_mock.send_event.assert_awaited_once()
+
+
+def test_robot_request_when_event_send_returns_false_returns_502(
+    client,
+    robot_service_mock,
+):
+    """A false result from bizproc.event.send is treated as a failure."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.send_event.return_value = False
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Bitrix24 did not accept generated output values.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once()
+    assert robot_service_mock.get_deal.await_count == 2
+    robot_service_mock.send_event.assert_awaited_once()
+
+
+def test_robot_returns_value_when_crm_delivery_fails(
+    client,
+    robot_service_mock,
+):
+    """The business process receives the value even if CRM update fails."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.update_deal.side_effect = Bitrix24APIError(
+        method="crm.deal.update",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "One or more result delivery channels failed.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once()
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={"generated_value": TEST_GENERATED_NUMBER},
+        log_message="Генератор успешно выполнил работу.",
+    )
+
+
+def test_robot_returns_error_when_business_process_delivery_fails(
+    client,
+    robot_service_mock,
+):
+    """CRM is updated even if returning the output parameter fails."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.send_event.side_effect = Bitrix24APIError(
+        method="bizproc.event.send",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "One or more result delivery channels failed.",
+    }
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        deal_id=TEST_DEAL_ID,
+        fields={TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER},
+    )
+
+    assert robot_service_mock.get_deal.await_count == 2
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={"generated_value": TEST_GENERATED_NUMBER},
+        log_message="Генератор успешно выполнил работу.",
+    )
+
+
+def test_robot_returns_success_when_both_delivery_channels_succeed(
+    client,
+    robot_service_mock,
+):
+    """Both delivery channels receive the same generated value."""
+    configure_valid_robot_request(robot_service_mock)
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={"generated_value": TEST_GENERATED_NUMBER},
+        log_message="Генератор успешно выполнил работу.",
+    )

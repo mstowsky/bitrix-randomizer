@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decrypt_token
 from app.database.models import Generator, Portal
+from app.integrations.bitrix24.bizproc import Bitrix24BizprocClient
 from app.integrations.bitrix24.crm import Bitrix24CRMClient
 from app.schemas.robots import Bitrix24RobotRequest
 from app.services.generator_management_service import GeneratorManagementService
@@ -32,6 +33,7 @@ class Bitrix24RobotService:
         self.portal_service = PortalService(db)
         self.crm_client = Bitrix24CRMClient()
         self.generator_service = GeneratorManagementService(db)
+        self.bizproc_client = Bitrix24BizprocClient()
 
     def validate_request(self, request: Bitrix24RobotRequest) -> Portal:
         """Verify the application token and return the installed portal."""
@@ -161,4 +163,27 @@ class Bitrix24RobotService:
             access_token=access_token,
             deal_id=deal_id,
             fields=fields,
+        )
+
+    async def send_event(
+        self,
+        portal: Portal,
+        event_token: str,
+        return_values: dict[str, object],
+        log_message: str | None = None,
+    ) -> bool:
+        """Return generated values to the running Bitrix24 business process."""
+        if not portal.client_endpoint:
+            raise ValueError("Portal REST endpoint is not configured.")
+
+        access_token = await self.portal_service.get_valid_access_token(
+            portal.id,
+        )
+
+        return await self.bizproc_client.send_event(
+            client_endpoint=portal.client_endpoint,
+            access_token=access_token,
+            event_token=event_token,
+            return_values=return_values,
+            log_message=log_message,
         )
