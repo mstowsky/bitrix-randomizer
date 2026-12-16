@@ -280,3 +280,52 @@ async def test_list_deal_custom_fields_rejects_invalid_field_item(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",
         )
+
+
+@pytest.mark.asyncio
+async def test_list_deal_fields_success(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """A successful response returns the standard deal fields."""
+    fields = [
+        {
+            "name": "title",
+            "type": "string",
+            "title": "Название",
+            "multiple": False,
+            "editable": True,
+        },
+        {
+            "name": "opportunity",
+            "type": "double",
+            "title": "Сумма",
+            "multiple": False,
+            "editable": True,
+        },
+    ]
+
+    crm_client.rest_client.call = AsyncMock(
+        return_value={"result": {"items": fields}},
+    )
+
+    result = await crm_client.list_deal_fields(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+    )
+
+    assert result == fields
+
+    crm_client.rest_client.call.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="crm.deal.field.list",
+        params={
+            "select": [
+                "name",
+                "type",
+                "title",
+                "multiple",
+                "editable",
+            ],
+        },
+    )

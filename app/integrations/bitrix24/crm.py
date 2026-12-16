@@ -46,6 +46,42 @@ class Bitrix24CRMClient:
 
         return deal
 
+    async def list_deal_fields(
+        self,
+        client_endpoint: str,
+        access_token: str,
+    ) -> list[dict[str, object]]:
+        """Retrieve standard fields configured for CRM deals."""
+        response_data = await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="crm.deal.field.list",
+            params={
+                "select": [
+                    "name",
+                    "type",
+                    "title",
+                    "multiple",
+                    "editable",
+                ],
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, dict):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.field.list.")
+
+        items = result.get("items")
+
+        if not isinstance(items, list):
+            raise ValueError("Invalid deal fields list from Bitrix24.")
+
+        if not all(isinstance(item, dict) for item in items):
+            raise ValueError("Invalid deal field item from Bitrix24.")
+
+        return items
+
     async def list_deal_custom_fields(
         self,
         client_endpoint: str,
