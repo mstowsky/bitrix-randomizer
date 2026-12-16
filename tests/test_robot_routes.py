@@ -876,3 +876,37 @@ def test_robot_returns_success_when_both_delivery_channels_succeed(
         return_values={"generated_value": TEST_GENERATED_NUMBER},
         log_message="Генератор успешно выполнил работу.",
     )
+
+
+def test_robot_request_with_deleted_generator_notifies_business_process(
+    client,
+    robot_service_mock,
+):
+    """A deleted generator completes the subscription with an error message."""
+    configure_valid_robot_request(robot_service_mock)
+    robot_service_mock.get_generator.return_value = None
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": (
+            "Выбранный генератор был удалён или больше недоступен. "
+            "Откройте настройки робота и выберите другой генератор."
+        ),
+    }
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={},
+        log_message=(
+            "Ошибка: выбранный генератор был удалён или больше недоступен. "
+            "Откройте настройки робота и выберите другой генератор."
+        ),
+    )
+
+    robot_service_mock.update_deal.assert_not_awaited()

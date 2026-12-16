@@ -148,9 +148,39 @@ async def handle_bitrix24_robot(
         )
 
         if generator is None:
+            error_message = (
+                "Ошибка: выбранный генератор был удалён или больше недоступен. "
+                "Откройте настройки робота и выберите другой генератор."
+            )
+
+            try:
+                event_accepted = await service.send_event(
+                    portal=portal,
+                    event_token=robot_request.event_token,
+                    return_values={},
+                    log_message=error_message,
+                )
+
+                if not event_accepted:
+                    logger.error(
+                        "Bitrix24 did not accept robot error notification: "
+                        "robot_code=%s",
+                        robot.code,
+                    )
+
+            except Exception:
+                logger.exception(
+                    "Failed to notify Bitrix24 about missing generator: "
+                    "robot_code=%s",
+                    robot.code,
+                )
+
             raise HTTPException(
                 status_code=404,
-                detail="Generator not found.",
+                detail=(
+                    "Выбранный генератор был удалён или больше недоступен. "
+                    "Откройте настройки робота и выберите другой генератор."
+                ),
             )
 
         if generator.type != robot.handler.result_type:

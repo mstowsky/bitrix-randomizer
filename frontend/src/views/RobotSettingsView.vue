@@ -20,6 +20,8 @@ const dealFields = ref([])
 const selectedGeneratorId = ref('')
 const selectedTargetField = ref('')
 
+const generatorDeleted = ref(false)
+
 const availableGenerators = computed(() =>
   generators.value.filter((generator) => generator.type === robotType.value)
 )
@@ -56,8 +58,30 @@ async function loadSettings() {
       robotSettingsApi.listDealFields()
     ])
 
-    generators.value = Array.isArray(generatorResult) ? generatorResult : []
-    dealFields.value = Array.isArray(fieldResult) ? fieldResult : []
+
+generators.value = Array.isArray(generatorResult) ? generatorResult : []
+dealFields.value = Array.isArray(fieldResult) ? fieldResult : []
+
+// Проверяем, существует ли ранее выбранный генератор.
+if (
+  selectedGeneratorId.value &&
+  !availableGenerators.value.some(
+    (generator) => String(generator.id) === selectedGeneratorId.value
+  )
+) {
+  selectedGeneratorId.value = ''
+  generatorDeleted.value = true
+
+  // Сбрасываем удалённый генератор в свойствах размещения Bitrix24.
+  try {
+    await saveRobotPlacementProperties({
+      generator_id: ''
+    })
+  } catch (error) {
+    console.error('Не удалось сбросить удалённый генератор:', error)
+  }
+}
+
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось загрузить настройки робота.'
   } finally {
@@ -119,6 +143,14 @@ onMounted(loadSettings)
             <label for="robot-generator" class="block text-sm font-medium text-default">
               Генератор
             </label>
+
+            <p
+  v-if="generatorDeleted"
+  class="text-sm text-(--ui-color-accent-main-alert)"
+>
+  Ранее выбранный генератор был удалён или больше недоступен.
+  Выберите другой генератор.
+</p>
 
             <select
               id="robot-generator"
