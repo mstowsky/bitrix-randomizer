@@ -94,6 +94,23 @@ class Bitrix24RobotService:
             select=select,
         )
 
+    async def list_deal_fields(
+        self,
+        portal: Portal,
+    ) -> list[dict[str, object]]:
+        """Retrieve standard deal fields using the portal's stored credentials."""
+        if not portal.client_endpoint:
+            raise ValueError("Portal REST endpoint is not configured.")
+
+        access_token = await self.portal_service.get_valid_access_token(
+            portal.id,
+        )
+
+        return await self.crm_client.list_deal_fields(
+            client_endpoint=portal.client_endpoint,
+            access_token=access_token,
+        )
+
     async def list_deal_custom_fields(
         self,
         portal: Portal,

@@ -10,6 +10,7 @@ from app.api.routes.events import router as events_router
 from app.api.routes.generators import router as generators_router
 from app.api.routes.health import router as health_router
 from app.api.routes.pages import router as pages_router
+from app.api.routes.robot_settings import router as robot_settings_router
 from app.api.routes.robots import router as robots_router
 from app.core.config import settings
 from app.core.constants import LOG_LEVEL
@@ -29,6 +30,7 @@ app.include_router(events_router)
 app.include_router(generators_router)
 app.include_router(pages_router)
 app.include_router(robots_router)
+app.include_router(robot_settings_router)
 
 # Раздаём статические файлы интерфейса.
 STATIC_DIR = Path(__file__).resolve().parent / "static"

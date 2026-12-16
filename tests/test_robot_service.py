@@ -339,6 +339,62 @@ async def test_list_deal_custom_fields_rejects_missing_client_endpoint(
 
 
 @pytest.mark.asyncio
+async def test_list_deal_fields_uses_portal_credentials(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """Standard deal fields are retrieved using the portal's OAuth credentials."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    fields = [
+        {
+            "name": "title",
+            "title": "Название",
+            "type": "string",
+            "editable": True,
+        },
+    ]
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        return_value="stored-access-token",
+    )
+    robot_service.crm_client.list_deal_fields = AsyncMock(
+        return_value=fields,
+    )
+
+    result = await robot_service.list_deal_fields(portal=portal)
+
+    assert result == fields
+
+    robot_service.portal_service.get_valid_access_token.assert_awaited_once_with(
+        "portal-id",
+    )
+    robot_service.crm_client.list_deal_fields.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="stored-access-token",
+    )
+
+
+@pytest.mark.asyncio
+async def test_list_deal_fields_rejects_missing_client_endpoint(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A portal without a REST endpoint cannot list standard deal fields."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = None
+
+    robot_service.crm_client.list_deal_fields = AsyncMock()
+
+    with pytest.raises(ValueError, match="REST endpoint"):
+        await robot_service.list_deal_fields(portal=portal)
+
+    robot_service.portal_service.get_valid_access_token.assert_not_called()
+    robot_service.crm_client.list_deal_fields.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_update_deal_uses_portal_credentials(
     robot_service: Bitrix24RobotService,
 ) -> None:
