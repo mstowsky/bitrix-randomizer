@@ -2,7 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { generatorsApi } from '../services/generators'
 import { robotSettingsApi } from '../services/robotSettings'
-import { getRobotPlacementOptions, saveRobotPlacementProperties } from '../services/robotPlacement'
+import {
+  getRobotPlacementOptions,
+  saveRobotPlacementProperties,
+  initializeRobotPlacement
+} from '../services/robotPlacement'
 
 const ROBOT_TYPES = {
   randomizer_number: 'number',
@@ -115,6 +119,22 @@ async function updatePlacementProperties() {
 }
 
 onMounted(loadSettings)
+
+// Открываем основное приложение Bitrix Randomizer в отдельном слайдере.
+async function openMainApplication() {
+  try {
+    // Перед вызовом метода убеждаемся, что SDK Bitrix24 инициализирован.
+    await initializeRobotPlacement()
+
+    if (typeof window.BX24?.openApplication !== 'function') {
+      throw new Error('Функция открытия приложения Bitrix24 недоступна.')
+    }
+
+    window.BX24.openApplication()
+  } catch (error) {
+    errorMessage.value = error.message || 'Не удалось открыть основное приложение.'
+  }
+}
 </script>
 
 <template>
@@ -173,9 +193,17 @@ onMounted(loadSettings)
               </option>
             </select>
 
-            <p v-if="availableGenerators.length === 0" class="text-sm text-description">
-              Нет доступных генераторов этого типа. Создайте генератор в основном приложении.
-            </p>
+            <div v-if="availableGenerators.length === 0" class="space-y-1">
+              <p class="text-sm text-description">Нет доступных генераторов этого типа.</p>
+
+              <button
+                type="button"
+                class="text-sm text-(--ui-color-accent-main-link) underline underline-offset-2 hover:opacity-80"
+                @click="openMainApplication"
+              >
+                Открыть приложение
+              </button>
+            </div>
           </div>
 
           <!-- Выбор поля сделки -->
