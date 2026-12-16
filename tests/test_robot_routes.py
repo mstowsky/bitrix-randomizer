@@ -496,10 +496,15 @@ def test_robot_request_with_unknown_generator_returns_404(
 
     assert response.status_code == 404
     assert response.json() == {
-        "detail": "Generator not found.",
+        "detail": (
+            "Выбранный генератор был удалён или больше недоступен. "
+            "Откройте настройки робота и выберите другой генератор."
+        ),
     }
 
     robot_service_mock.get_generator.assert_called_once()
+    robot_service_mock.update_deal.assert_not_awaited()
+    robot_service_mock.send_event.assert_awaited_once()
     robot_service_mock.update_deal.assert_not_awaited()
 
 

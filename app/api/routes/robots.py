@@ -163,15 +163,13 @@ async def handle_bitrix24_robot(
 
                 if not event_accepted:
                     logger.error(
-                        "Bitrix24 did not accept robot error notification: "
-                        "robot_code=%s",
+                        "Bitrix24 did not accept robot error notification: robot_code=%s",
                         robot.code,
                     )
 
             except Exception:
                 logger.exception(
-                    "Failed to notify Bitrix24 about missing generator: "
-                    "robot_code=%s",
+                    "Failed to notify Bitrix24 about missing generator: robot_code=%s",
                     robot.code,
                 )
 
