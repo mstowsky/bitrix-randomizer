@@ -57,8 +57,8 @@ def installation_mocks(monkeypatch):
         "https://example.com/robots/bitrix24",
     )
     monkeypatch.setattr(
-        "app.api.routes.events.settings.bitrix24_robot_settings_url",
-        "https://example.com/robots/settings",
+        "app.api.routes.events.settings.bitrix24_base_url",
+        "https://example.com/",
     )
 
     service.robot_registration_mock = ensure_robot
@@ -173,7 +173,7 @@ def test_install_event_returns_200(client, installation_mocks):
                     },
                 },
                 "USE_PLACEMENT": "Y",
-                "PLACEMENT_HANDLER": "https://example.com/robots/settings",
+                "PLACEMENT_HANDLER": (f"https://example.com/{robot.settings_path}"),
             },
         )
         for robot in ROBOTS.values()
@@ -338,7 +338,6 @@ def test_install_event_without_handler_url_returns_500(
     monkeypatch,
 ):
     """Installation is rejected when the event handler URL is missing."""
-
     service = Mock()
     oauth_client = Mock(validate_installation=AsyncMock())
 
@@ -371,7 +370,6 @@ def test_install_event_bitrix_api_error_returns_502(
     installation_mocks,
 ):
     """A Bitrix24 REST error during uninstall-handler registration returns 502."""
-
     service, _, ensure_handler = installation_mocks
     ensure_handler.side_effect = Bitrix24APIError(
         method="event.bind",
@@ -531,3 +529,35 @@ def test_install_event_robot_registration_false_returns_502(
     assert response.json() == {"detail": "Failed to register Bitrix24 CRM robot."}
     assert service.robot_registration_mock.await_count == 2
     service.mark_installation_ready.assert_not_called()
+
+
+def test_install_event_without_base_url_returns_500(
+    client,
+    monkeypatch,
+):
+    """Installation is rejected when the Bitrix24 base URL is missing."""
+    service = Mock()
+    oauth_client = Mock(validate_installation=AsyncMock())
+
+    monkeypatch.setattr(
+        "app.api.routes.events.Bitrix24EventService",
+        lambda db: service,
+    )
+    monkeypatch.setattr(
+        "app.api.routes.events.Bitrix24OAuthClient",
+        lambda: oauth_client,
+    )
+    monkeypatch.setattr(
+        "app.api.routes.events.settings.bitrix24_base_url",
+        "",
+    )
+
+    response = client.post(
+        "/events/bitrix24",
+        json=make_install_payload(),
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == ("Bitrix24 base URL is not configured.")
+    oauth_client.validate_installation.assert_not_awaited()
+    service.handle_app_install.assert_not_called()

@@ -3,14 +3,13 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
-from app.services.portal_service import PortalService
-from fastapi import APIRouter, Depends, HTTPException, Query
 from app.robots.registry import get_robot
+from app.services.portal_service import PortalService
 
 router = APIRouter()
 
@@ -49,6 +48,7 @@ def installation_status(
     portal = PortalService(db).get_by_member_id(member_id)
 
     return {"ready": bool(portal is not None and portal.is_active and portal.installation_ready)}
+
 
 @router.api_route(
     "/robots/settings/{robot_code}",

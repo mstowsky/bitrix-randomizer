@@ -20,6 +20,9 @@ def test_number_robot_definition():
     """The number robot has the expected metadata and handler."""
     assert NUMBER_ROBOT.code == "randomizer_number"
     assert NUMBER_ROBOT.name == "Сгенерировать число"
+    assert NUMBER_ROBOT.settings_path == (
+        "randomizer/robots/settings/randomizer_number#/robot-settings"
+    )
     assert NUMBER_ROBOT.handler.result_type == "number"
     assert NUMBER_ROBOT.handler.target_field == "UF_CRM_1795431961"
 
@@ -28,6 +31,9 @@ def test_text_robot_definition():
     """The text robot has the expected metadata and handler."""
     assert TEXT_ROBOT.code == "randomizer_text"
     assert TEXT_ROBOT.name == "Сгенерировать текст"
+    assert TEXT_ROBOT.settings_path == (
+        "randomizer/robots/settings/randomizer_text#/robot-settings"
+    )
     assert TEXT_ROBOT.handler.result_type == "text"
     assert TEXT_ROBOT.handler.target_field == "UF_CRM_1795431973"
 

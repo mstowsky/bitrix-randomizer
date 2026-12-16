@@ -2,7 +2,7 @@
 
 import json
 import re
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urljoin
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -29,7 +29,6 @@ from app.services.event_service import (
     Bitrix24EventService,
     InvalidApplicationToken,
 )
-from urllib.parse import urljoin
 
 router = APIRouter()
 DB_DEPENDENCY = Depends(get_db)
@@ -209,7 +208,7 @@ async def handle_bitrix24_event(
                         },
                         "USE_PLACEMENT": "Y",
                         "PLACEMENT_HANDLER": urljoin(
-                        f"{settings.bitrix24_base_url.rstrip('/')}/",
+                            f"{settings.bitrix24_base_url.rstrip('/')}/",
                             robot.settings_path,
                         ),
                     },

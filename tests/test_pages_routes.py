@@ -71,3 +71,34 @@ def test_install_page_accepts_post(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "Рандомайзер данных" in response.text
+
+
+@pytest.mark.parametrize(
+    "robot_code",
+    [
+        "randomizer_number",
+        "randomizer_text",
+    ],
+)
+def test_robot_settings_page_returns_frontend(
+    client,
+    robot_code,
+):
+    """Return the Vue application page for each registered robot."""
+    response = client.get(
+        f"/robots/settings/{robot_code}",
+    )
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "Рандомайзер данных" in response.text
+
+
+def test_robot_settings_page_returns_404_for_unknown_robot(client):
+    """Return 404 when settings are requested for an unknown robot."""
+    response = client.get(
+        "/robots/settings/unknown_robot",
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Unknown robot."}
