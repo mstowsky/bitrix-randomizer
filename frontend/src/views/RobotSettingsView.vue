@@ -39,6 +39,7 @@ async function loadSettings() {
   loading.value = true
   errorMessage.value = ''
   generatorResetError.value = ''
+  generatorDeleted.value = false
 
   try {
     const options = await getRobotPlacementOptions()
@@ -79,16 +80,10 @@ async function loadSettings() {
           generator_id: ''
         })
       } catch {
-  generatorResetError.value =
-    'Не удалось автоматически сбросить удалённый генератор. ' +
-    'После выбора нового генератора сохраните настройки робота.'
-}
-<p
-  v-if="generatorResetError"
-  class="text-sm text-(--ui-color-accent-main-alert)"
->
-  {{ generatorResetError }}
-</p>
+        generatorResetError.value =
+          'Не удалось автоматически сбросить удалённый генератор. ' +
+          'После выбора нового генератора сохраните настройки робота.'
+      }
     }
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось загрузить настройки робота.'
@@ -154,6 +149,10 @@ onMounted(loadSettings)
 
             <p v-if="generatorDeleted" class="text-sm text-(--ui-color-accent-main-alert)">
               Ранее выбранный генератор был удалён или больше недоступен. Выберите другой генератор.
+            </p>
+
+            <p v-if="generatorResetError" class="text-sm text-(--ui-color-accent-main-alert)">
+              {{ generatorResetError }}
             </p>
 
             <select
