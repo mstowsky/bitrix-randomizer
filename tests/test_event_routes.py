@@ -56,6 +56,10 @@ def installation_mocks(monkeypatch):
         "app.api.routes.events.settings.bitrix24_robot_handler_url",
         "https://example.com/robots/bitrix24",
     )
+    monkeypatch.setattr(
+        "app.api.routes.events.settings.bitrix24_robot_settings_url",
+        "https://example.com/robots/settings",
+    )
 
     service.robot_registration_mock = ensure_robot
 
@@ -129,6 +133,7 @@ def test_install_event_returns_200(client, installation_mocks):
         event="ONAPPUNINSTALL",
         handler="https://example.com/events/bitrix24",
     )
+
     expected_robot_calls = [
         call(
             client_endpoint="https://test.bitrix24.ru/rest/",
@@ -167,6 +172,8 @@ def test_install_event_returns_200(client, installation_mocks):
                         "Type": ("int" if robot.handler.result_type == "number" else "string"),
                     },
                 },
+                "USE_PLACEMENT": "Y",
+                "PLACEMENT_HANDLER": "https://example.com/robots/settings",
             },
         )
         for robot in ROBOTS.values()

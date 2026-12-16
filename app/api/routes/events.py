@@ -138,6 +138,12 @@ async def handle_bitrix24_event(
                     detail="Bitrix24 robot handler URL is not configured.",
                 )
 
+            if not settings.bitrix24_robot_settings_url:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Bitrix24 robot settings URL is not configured.",
+                )
+
             # Verify the event against the fixed Bitrix24 authorization server.
             oauth_client = Bitrix24OAuthClient()
             await oauth_client.validate_installation(
@@ -200,6 +206,8 @@ async def handle_bitrix24_event(
                                 else "string",
                             },
                         },
+                        "USE_PLACEMENT": "Y",
+                        "PLACEMENT_HANDLER": settings.bitrix24_robot_settings_url,
                     },
                 )
 
