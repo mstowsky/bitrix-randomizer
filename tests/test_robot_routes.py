@@ -749,7 +749,7 @@ def test_robot_request_with_event_send_api_error_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "Failed to return generated value to business process.",
+        "detail": "One or more result delivery channels failed.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
@@ -773,7 +773,7 @@ def test_robot_request_when_event_send_returns_false_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "Bitrix24 did not accept generated output values.",
+        "detail": "One or more result delivery channels failed.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
