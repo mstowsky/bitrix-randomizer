@@ -6,6 +6,7 @@ from app.robots.registry import (
     TEXT_ROBOT,
     get_robot,
 )
+from app.schemas.generator import NumberConfig, TextConfig
 
 
 def test_registry_contains_two_typed_robots():
@@ -24,7 +25,6 @@ def test_number_robot_definition():
         "randomizer/robots/settings/randomizer_number#/robot-settings"
     )
     assert NUMBER_ROBOT.handler.result_type == "number"
-    assert NUMBER_ROBOT.handler.target_field == "UF_CRM_1795431961"
 
 
 def test_text_robot_definition():
@@ -35,7 +35,6 @@ def test_text_robot_definition():
         "randomizer/robots/settings/randomizer_text#/robot-settings"
     )
     assert TEXT_ROBOT.handler.result_type == "text"
-    assert TEXT_ROBOT.handler.target_field == "UF_CRM_1795431973"
 
 
 def test_get_robot_returns_definition_by_code():
@@ -51,15 +50,30 @@ def test_get_robot_returns_none_for_unknown_code():
 
 def test_number_handler_generates_integer():
     """The number handler returns an integer in the configured range."""
-    value = NUMBER_ROBOT.handler.generate()
+    config = NumberConfig(
+        min_value=-100,
+        max_value=100,
+    )
 
-    assert isinstance(value, int)
+    value = NUMBER_ROBOT.handler.generate(config)
+
+    assert type(value) is int
     assert -100 <= value <= 100
 
 
 def test_text_handler_generates_string():
     """The text handler returns a string of the configured length."""
-    value = TEXT_ROBOT.handler.generate()
+    config = TextConfig(
+        length=12,
+        use_russian=False,
+        use_english=True,
+        use_digits=True,
+        use_special_chars=False,
+        use_uppercase=True,
+        use_lowercase=True,
+    )
+
+    value = TEXT_ROBOT.handler.generate(config)
 
     assert isinstance(value, str)
     assert len(value) == 12

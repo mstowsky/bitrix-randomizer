@@ -514,6 +514,8 @@ def test_robot_request_with_crm_api_error_returns_502(
 
     robot_service_mock.validate_request.return_value = portal
     robot_service_mock.extract_deal_id.return_value = TEST_DEAL_ID
+    robot_service_mock.get_generator.return_value = make_generator("number")
+
     robot_service_mock.get_deal = AsyncMock(
         side_effect=Bitrix24APIError(
             method="crm.deal.get",
