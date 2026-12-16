@@ -130,7 +130,10 @@ async function openMainApplication() {
       throw new Error('Функция открытия приложения Bitrix24 недоступна.')
     }
 
-    window.BX24.openApplication()
+    window.BX24.openApplication({}, async () => {
+      // После закрытия основного приложения обновляем настройки робота.
+      await loadSettings()
+    })
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось открыть основное приложение.'
   }
