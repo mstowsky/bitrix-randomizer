@@ -33,3 +33,7 @@ check-fix:
 # Start frontend and open it
 web:
     npm --prefix frontend run dev -- --open
+
+# Build node.js project
+build:
+    npm --prefix frontend run build
