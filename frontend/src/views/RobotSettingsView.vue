@@ -91,7 +91,7 @@ onMounted(loadSettings)
 </script>
 
 <template>
-  <section class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto pb-6">
+  <section class="flex flex-col gap-3 pb-2">
     <B24Card v-if="loading">
       <div class="flex items-center justify-center gap-3 py-12">
         <div
@@ -112,7 +112,7 @@ onMounted(loadSettings)
         </B24Button>
       </B24Card>
 
-      <B24Card v-else class="shrink-0">
+      <B24Card v-else>
         <div class="space-y-6">
           <!-- Выбор генератора -->
           <div class="space-y-2">
