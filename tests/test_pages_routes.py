@@ -74,6 +74,10 @@ def test_install_page_accepts_post(client):
 
 
 @pytest.mark.parametrize(
+    "method",
+    ["GET", "POST"],
+)
+@pytest.mark.parametrize(
     "robot_code",
     [
         "randomizer_number",
@@ -82,11 +86,14 @@ def test_install_page_accepts_post(client):
 )
 def test_robot_settings_page_returns_frontend(
     client,
+    method,
     robot_code,
 ):
     """Return the Vue application page for each registered robot."""
-    response = client.get(
+    response = client.request(
+        method,
         f"/robots/settings/{robot_code}",
+        data={"PLACEMENT": "DEFAULT"},
     )
 
     assert response.status_code == 200

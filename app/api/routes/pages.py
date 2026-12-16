@@ -52,7 +52,7 @@ def installation_status(
 
 @router.api_route(
     "/robots/settings/{robot_code}",
-    methods=["GET", "HEAD"],
+    methods=["GET", "HEAD", "POST"],
     include_in_schema=False,
 )
 async def robot_settings_page(robot_code: str) -> FileResponse:
