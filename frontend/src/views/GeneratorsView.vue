@@ -286,15 +286,7 @@ onMounted(async () => {
 
           <h2 class="text-lg font-semibold text-default">Пока нет генераторов</h2>
 
-          <p class="mt-2 max-w-md text-sm text-description">
-            Здесь будут отображаться генераторы случайных чисел и текста, созданные в вашем портале
-            Bitrix24.
-          </p>
-
-          <p class="mt-4 text-xs text-description">
-            Нажмите «Создать генератор», чтобы перейти к настройке нового генератора. Форма создания
-            будет реализована на следующем этапе разработки.
-          </p>
+          <p class="mt-2 max-w-md text-sm text-description">Нажмите «Создать генератор».</p>
         </div>
       </B24Card>
 
