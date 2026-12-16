@@ -12,7 +12,6 @@ const ROBOT_TYPES = {
 const loading = ref(true)
 const saving = ref(false)
 const errorMessage = ref('')
-const successMessage = ref('')
 
 const robotType = ref(null)
 const generators = ref([])
@@ -38,7 +37,6 @@ async function loadSettings() {
   errorMessage.value = ''
 
   try {
-    // Получаем параметры текущего размещения робота.
     const options = await getRobotPlacementOptions()
 
     robotType.value = ROBOT_TYPES[options.code]
@@ -47,14 +45,12 @@ async function loadSettings() {
       throw new Error('Не удалось определить тип CRM-робота.')
     }
 
-    // Восстанавливаем ранее сохранённые значения.
     const currentValues = options.current_values || {}
 
     selectedGeneratorId.value = currentValues.generator_id ? String(currentValues.generator_id) : ''
 
     selectedTargetField.value = currentValues.target_field || ''
 
-    // Загружаем генераторы и поля сделки.
     const [generatorResult, fieldResult] = await Promise.all([
       generatorsApi.list(),
       robotSettingsApi.listDealFields()
@@ -62,9 +58,6 @@ async function loadSettings() {
 
     generators.value = Array.isArray(generatorResult) ? generatorResult : []
     dealFields.value = Array.isArray(fieldResult) ? fieldResult : []
-
-    // Если ранее выбранный генератор больше недоступен,
-    // не подменяем его автоматически.
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось загрузить настройки робота.'
   } finally {
@@ -72,24 +65,23 @@ async function loadSettings() {
   }
 }
 
-async function saveSettings() {
+// Передаём выбранные значения Bitrix24.
+// Окончательное сохранение выполняется стандартной кнопкой Bitrix24.
+async function updatePlacementProperties() {
   if (saving.value || !isReady.value) {
     return
   }
 
   saving.value = true
   errorMessage.value = ''
-  successMessage.value = ''
 
   try {
     await saveRobotPlacementProperties({
       generator_id: selectedGeneratorId.value,
       target_field: selectedTargetField.value
     })
-
-    successMessage.value = 'Настройки робота успешно сохранены.'
   } catch (error) {
-    errorMessage.value = error.message || 'Не удалось сохранить настройки робота.'
+    errorMessage.value = error.message || 'Не удалось передать настройки робота в Bitrix24.'
   } finally {
     saving.value = false
   }
@@ -100,14 +92,6 @@ onMounted(loadSettings)
 
 <template>
   <section class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto pb-6">
-    <div>
-      <h1 class="text-2xl font-semibold text-default">Настройка CRM-робота</h1>
-
-      <p class="mt-1 text-sm text-description">
-        Выберите генератор и поле сделки, в которое будет записан результат.
-      </p>
-    </div>
-
     <B24Card v-if="loading">
       <div class="flex items-center justify-center gap-3 py-12">
         <div
@@ -129,22 +113,9 @@ onMounted(loadSettings)
       </B24Card>
 
       <B24Card v-else class="shrink-0">
-        <form class="space-y-6" @submit.prevent="saveSettings">
-          <!-- Тип робота -->
-          <div class="space-y-2">
-            <label class="block text-sm font-medium text-default"> Тип генератора </label>
-
-            <div class="text-sm text-default">
-              {{ robotType === 'number' ? 'Случайное число' : 'Случайный текст' }}
-            </div>
-
-            <p class="text-xs text-description">
-              Тип определяется автоматически и не может быть изменён.
-            </p>
-          </div>
-
+        <div class="space-y-6">
           <!-- Выбор генератора -->
-          <div class="space-y-2 border-t border-muted pt-5">
+          <div class="space-y-2">
             <label for="robot-generator" class="block text-sm font-medium text-default">
               Генератор
             </label>
@@ -154,6 +125,7 @@ onMounted(loadSettings)
               v-model="selectedGeneratorId"
               required
               class="w-full max-w-xl rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+              @change="updatePlacementProperties"
             >
               <option value="" disabled>Выберите генератор</option>
 
@@ -182,6 +154,7 @@ onMounted(loadSettings)
               v-model="selectedTargetField"
               required
               class="w-full max-w-xl rounded-lg border border-muted bg-transparent px-3 py-2 text-sm text-default outline-none focus:border-(--ui-color-accent-main-primary)"
+              @change="updatePlacementProperties"
             >
               <option value="" disabled>Выберите поле сделки</option>
 
@@ -195,37 +168,8 @@ onMounted(loadSettings)
             </p>
           </div>
 
-          <!-- Сообщения -->
-          <div
-            v-if="successMessage"
-            class="rounded-lg border border-(--ui-color-accent-main-success) p-4"
-          >
-            <p class="text-sm text-default">
-              {{ successMessage }}
-            </p>
-          </div>
-
-          <div
-            v-if="errorMessage"
-            class="rounded-lg border border-(--ui-color-accent-main-alert) p-4"
-          >
-            <p class="text-sm text-default">
-              {{ errorMessage }}
-            </p>
-          </div>
-
-          <!-- Сохранение -->
-          <div class="flex justify-end border-t border-muted pt-5">
-            <B24Button
-              type="submit"
-              color="air-primary"
-              :loading="saving"
-              :disabled="saving || !isReady"
-            >
-              Сохранить
-            </B24Button>
-          </div>
-        </form>
+          <p v-if="saving" class="text-xs text-description">Передаём настройки в Bitrix24...</p>
+        </div>
       </B24Card>
     </template>
   </section>

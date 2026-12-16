@@ -39,7 +39,7 @@ async def list_deal_fields(
             detail="Failed to retrieve CRM deal fields from Bitrix24.",
         ) from exc
 
-    fields: list[DealFieldOption] = []
+    fields_by_name: dict[str, DealFieldOption] = {}
 
     # Include only editable standard fields.
     for field in standard_fields:
@@ -51,31 +51,30 @@ async def list_deal_fields(
         if not isinstance(name, str) or not name:
             continue
 
-        fields.append(
-            DealFieldOption(
-                name=name,
-                label=str(field.get("title") or name),
-                type=(field.get("type") if isinstance(field.get("type"), str) else None),
-                is_custom=False,
-            )
+        fields_by_name[name] = DealFieldOption(
+            name=name,
+            label=str(field.get("title") or name),
+            type=field.get("type") if isinstance(field.get("type"), str) else None,
+            is_custom=False,
         )
 
-    # Include all custom fields without editability filtering.
+    # Include all custom fields.
+    # Custom field information takes precedence over standard field information.
+    # Dictionary keys prevent duplicate fields with the same system name.
     for field in custom_fields:
         name = field.get("name")
 
         if not isinstance(name, str) or not name:
             continue
 
-        fields.append(
-            DealFieldOption(
-                name=name,
-                label=str(field.get("editFormLabel") or name),
-                type=(
-                    field.get("userTypeId") if isinstance(field.get("userTypeId"), str) else None
-                ),
-                is_custom=True,
-            )
+        fields_by_name[name] = DealFieldOption(
+            name=name,
+            label=str(field.get("editFormLabel") or name),
+            type=(field.get("userTypeId") if isinstance(field.get("userTypeId"), str) else None),
+            is_custom=True,
         )
 
-    return sorted(fields, key=lambda field: field.label.casefold())
+    return sorted(
+        fields_by_name.values(),
+        key=lambda field: field.label.casefold(),
+    )
