@@ -19,11 +19,7 @@ const showHeader = computed(() => !isRobotSettings.value)
     <B24Header v-if="showHeader" title="Рандомайзер данных" />
 
     <B24Main
-      :class="
-        isRobotSettings
-          ? 'flex-none overflow-visible'
-          : 'min-h-0 flex-1 overflow-hidden'
-      "
+      :class="isRobotSettings ? 'flex-none overflow-visible' : 'min-h-0 flex-1 overflow-hidden'"
     >
       <div
         :class="

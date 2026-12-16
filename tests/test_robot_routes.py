@@ -1,6 +1,8 @@
 """Tests for Bitrix24 CRM robot endpoints."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,8 @@ TEST_GENERATED_NUMBER = 42
 TEST_NUMBER_FIELD = "UF_CRM_1795431961"
 TEST_GENERATED_TEXT = "Ab12Cd34Ef56"
 TEST_TEXT_FIELD = "UF_CRM_1795431973"
+
+TEST_GENERATOR_ID = UUID("12345678-1234-5678-1234-567812345678")
 
 NUMBER_ROBOT_CODE = "randomizer_number"
 TEXT_ROBOT_CODE = "randomizer_text"
@@ -42,12 +46,12 @@ def robot_service_mock(monkeypatch):
 
     monkeypatch.setattr(
         "app.robots.number.NumberRobotHandler.generate",
-        lambda self: TEST_GENERATED_NUMBER,
+        lambda self, config: TEST_GENERATED_NUMBER,
     )
 
     monkeypatch.setattr(
         "app.robots.text.TextRobotHandler.generate",
-        lambda self: TEST_GENERATED_TEXT,
+        lambda self, config: TEST_GENERATED_TEXT,
     )
 
     return service
@@ -55,8 +59,17 @@ def robot_service_mock(monkeypatch):
 
 def make_robot_payload(
     code: str = NUMBER_ROBOT_CODE,
+    *,
+    generator_id: str | None = None,
+    target_field: str | None = None,
 ) -> dict[str, str]:
     """Build a valid Bitrix24 CRM robot payload."""
+    if generator_id is None:
+        generator_id = str(TEST_GENERATOR_ID)
+
+    if target_field is None:
+        target_field = TEST_TEXT_FIELD if code == TEXT_ROBOT_CODE else TEST_NUMBER_FIELD
+
     return {
         "workflow_id": "6ab5bcfde8e8b0.39728274",
         "code": code,
@@ -67,7 +80,8 @@ def make_robot_payload(
         "document_type[1]": "CCrmDocumentDeal",
         "document_type[2]": "DEAL",
         "event_token": "test-event-token",
-        "properties[text]": "Test value",
+        "properties[generator_id]": generator_id,
+        "properties[target_field]": target_field,
         "use_subscription": "N",
         "timeout_duration": "0",
         "ts": "1790295294",
@@ -80,13 +94,52 @@ def make_robot_payload(
     }
 
 
-def configure_valid_robot_request(robot_service_mock):
+def make_generator(
+    generator_type: str = "number",
+    *,
+    config: dict | None = None,
+):
+    """Create a saved generator representation."""
+    if config is None:
+        if generator_type == "number":
+            config = {
+                "min_value": 10,
+                "max_value": 100,
+            }
+        else:
+            config = {
+                "length": 12,
+                "use_russian": False,
+                "use_english": True,
+                "use_digits": True,
+                "use_special_chars": False,
+                "use_uppercase": True,
+                "use_lowercase": True,
+            }
+
+    return SimpleNamespace(
+        id=TEST_GENERATOR_ID,
+        type=generator_type,
+        config=config,
+    )
+
+
+def configure_valid_robot_request(
+    robot_service_mock,
+    code: str = NUMBER_ROBOT_CODE,
+):
     """Configure the service mock for a valid robot request."""
     portal = Mock()
     portal.id = "test-portal-id"
 
+    generator_type = "text" if code == TEXT_ROBOT_CODE else "number"
+    target_field = TEST_TEXT_FIELD if generator_type == "text" else TEST_NUMBER_FIELD
+
+    generator = make_generator(generator_type)
+
     robot_service_mock.validate_request.return_value = portal
     robot_service_mock.extract_deal_id.return_value = TEST_DEAL_ID
+    robot_service_mock.get_generator.return_value = generator
 
     robot_service_mock.get_deal = AsyncMock(
         side_effect=[
@@ -97,7 +150,9 @@ def configure_valid_robot_request(robot_service_mock):
             },
             {
                 "id": TEST_DEAL_ID,
-                TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER,
+                target_field: (
+                    TEST_GENERATED_TEXT if generator_type == "text" else TEST_GENERATED_NUMBER
+                ),
             },
         ],
     )
@@ -128,7 +183,7 @@ def test_robot_request_generates_number_and_updates_deal(
     client,
     robot_service_mock,
 ):
-    """A valid number robot request generates a number and saves it to the CRM deal."""
+    """A valid number robot request uses the saved generator and updates the deal."""
     portal = configure_valid_robot_request(robot_service_mock)
 
     response = client.post(
@@ -156,11 +211,19 @@ def test_robot_request_generates_number_and_updates_deal(
         "DEAL",
     ]
     assert robot_request.event_token == "test-event-token"
-    assert robot_request.properties == {"text": "Test value"}
+    assert robot_request.properties == {
+        "generator_id": str(TEST_GENERATOR_ID),
+        "target_field": TEST_NUMBER_FIELD,
+    }
     assert robot_request.auth is not None
     assert robot_request.auth.member_id == "test-member-id"
 
     robot_service_mock.extract_deal_id.assert_called_once_with(robot_request)
+
+    robot_service_mock.get_generator.assert_called_once_with(
+        portal=portal,
+        generator_id=TEST_GENERATOR_ID,
+    )
 
     robot_service_mock.get_deal.assert_any_await(
         portal=portal,
@@ -189,20 +252,11 @@ def test_robot_request_generates_text_and_updates_deal(
     client,
     robot_service_mock,
 ):
-    """A valid text robot request generates text and saves it to the CRM deal."""
-    portal = configure_valid_robot_request(robot_service_mock)
-
-    robot_service_mock.get_deal.side_effect = [
-        {
-            "id": TEST_DEAL_ID,
-            "title": "Test deal",
-            "stageId": "NEW",
-        },
-        {
-            "id": TEST_DEAL_ID,
-            TEST_TEXT_FIELD: TEST_GENERATED_TEXT,
-        },
-    ]
+    """A valid text robot request uses the saved generator and updates the deal."""
+    portal = configure_valid_robot_request(
+        robot_service_mock,
+        code=TEXT_ROBOT_CODE,
+    )
 
     response = client.post(
         "/robots/bitrix24",
@@ -215,7 +269,13 @@ def test_robot_request_generates_text_and_updates_deal(
     robot_service_mock.validate_request.assert_called_once()
 
     robot_request = robot_service_mock.validate_request.call_args.args[0]
+
     assert robot_request.code == TEXT_ROBOT_CODE
+
+    robot_service_mock.get_generator.assert_called_once_with(
+        portal=portal,
+        generator_id=TEST_GENERATOR_ID,
+    )
 
     robot_service_mock.update_deal.assert_awaited_once_with(
         portal=portal,
@@ -335,11 +395,120 @@ def test_robot_request_with_invalid_body_returns_400(
     robot_service_mock.validate_request.assert_not_called()
 
 
+def test_robot_request_with_invalid_generator_id_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A malformed generator UUID is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(generator_id="not-a-uuid"),
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Invalid generator ID.",
+    }
+
+    robot_service_mock.get_generator.assert_not_called()
+
+
+def test_robot_request_without_generator_id_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A request without a generator ID is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+
+    payload = make_robot_payload()
+    payload.pop("properties[generator_id]")
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=payload,
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Generator ID is required.",
+    }
+
+    robot_service_mock.get_generator.assert_not_called()
+
+
+def test_robot_request_without_target_field_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A request without a target field is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+
+    payload = make_robot_payload()
+    payload.pop("properties[target_field]")
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=payload,
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Target field is required.",
+    }
+
+    robot_service_mock.get_generator.assert_not_called()
+
+
+def test_robot_request_with_unknown_generator_returns_404(
+    client,
+    robot_service_mock,
+):
+    """A generator that does not belong to the portal is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+    robot_service_mock.get_generator.return_value = None
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Generator not found.",
+    }
+
+    robot_service_mock.get_generator.assert_called_once()
+    robot_service_mock.update_deal.assert_not_awaited()
+
+
+def test_robot_request_with_mismatched_generator_type_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A number robot cannot use a text generator."""
+    configure_valid_robot_request(robot_service_mock)
+    robot_service_mock.get_generator.return_value = make_generator("text")
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(code=NUMBER_ROBOT_CODE),
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Generator type does not match robot type.",
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
+
+
 def test_robot_request_with_crm_api_error_returns_502(
     client,
     robot_service_mock,
 ):
-    """A Bitrix24 CRM API error while retrieving a deal is returned as a gateway error."""
+    """A Bitrix24 API error while retrieving a deal is returned as a gateway error."""
     portal = Mock()
     portal.id = "test-portal-id"
 
@@ -371,7 +540,7 @@ def test_robot_request_with_update_api_error_returns_502(
     client,
     robot_service_mock,
 ):
-    """A Bitrix24 CRM API error while updating a deal is returned as a gateway error."""
+    """A Bitrix24 API error while updating a deal is returned as a gateway error."""
     configure_valid_robot_request(robot_service_mock)
 
     robot_service_mock.update_deal.side_effect = Bitrix24APIError(
@@ -461,11 +630,12 @@ def test_number_robot_rejects_string_result(
     robot_service_mock,
     monkeypatch,
 ):
+    """A number robot must not return a string."""
     configure_valid_robot_request(robot_service_mock)
 
     monkeypatch.setattr(
         "app.robots.number.NumberRobotHandler.generate",
-        lambda self: "42",
+        lambda self, config: "42",
     )
 
     response = client.post(
@@ -486,11 +656,15 @@ def test_text_robot_rejects_integer_result(
     robot_service_mock,
     monkeypatch,
 ):
-    configure_valid_robot_request(robot_service_mock)
+    """A text robot must not return an integer."""
+    configure_valid_robot_request(
+        robot_service_mock,
+        code=TEXT_ROBOT_CODE,
+    )
 
     monkeypatch.setattr(
         "app.robots.text.TextRobotHandler.generate",
-        lambda self: 42,
+        lambda self, config: 42,
     )
 
     response = client.post(
@@ -511,11 +685,12 @@ def test_number_robot_rejects_boolean_result(
     robot_service_mock,
     monkeypatch,
 ):
+    """A number robot must not return a boolean."""
     configure_valid_robot_request(robot_service_mock)
 
     monkeypatch.setattr(
         "app.robots.number.NumberRobotHandler.generate",
-        lambda self: True,
+        lambda self, config: True,
     )
 
     response = client.post(

@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
@@ -11,6 +12,7 @@ from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.robots.registry import get_robot
+from app.schemas.generator import NumberConfig, TextConfig
 from app.schemas.robots import Bitrix24RobotRequest
 from app.services.result_delivery_service import (
     DealFieldResultDelivery,
@@ -115,6 +117,45 @@ async def handle_bitrix24_robot(
 
     try:
         portal = service.validate_request(robot_request)
+        generator_id_value = robot_request.properties.get("generator_id")
+        target_field = robot_request.properties.get("target_field")
+
+        if not isinstance(generator_id_value, str) or not generator_id_value:
+            raise HTTPException(
+                status_code=422,
+                detail="Generator ID is required.",
+            )
+
+        if not isinstance(target_field, str) or not target_field.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="Target field is required.",
+            )
+
+        try:
+            generator_id = UUID(generator_id_value)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid generator ID.",
+            ) from exc
+
+        generator = service.get_generator(
+            portal=portal,
+            generator_id=generator_id,
+        )
+
+        if generator is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Generator not found.",
+            )
+
+        if generator.type != robot.handler.result_type:
+            raise HTTPException(
+                status_code=422,
+                detail="Generator type does not match robot type.",
+            )
     except InvalidRobotApplicationToken as exc:
         raise HTTPException(
             status_code=403,
@@ -182,7 +223,31 @@ async def handle_bitrix24_robot(
         robot.code,
     )
 
-    generated_value = robot.handler.generate()
+    try:
+        if generator.type == "number":
+            config = NumberConfig.model_validate(generator.config)
+        elif generator.type == "text":
+            config = TextConfig.model_validate(generator.config)
+        else:
+            raise HTTPException(
+                status_code=422,
+                detail="Unsupported generator type.",
+            )
+
+        generated_value = robot.handler.generate(config)
+
+    except ValidationError as exc:
+        logger.exception(
+            "Invalid saved generator configuration: generator_id=%s",
+            generator.id,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Invalid saved generator configuration.",
+        ) from exc
+
+    except HTTPException:
+        raise
 
     expected_types = {
         "number": int,
@@ -214,8 +279,6 @@ async def handle_bitrix24_robot(
             status_code=500,
             detail="Robot generated a value with an invalid type.",
         )
-
-    target_field = robot.handler.target_field
 
     delivery = DealFieldResultDelivery(service)
 

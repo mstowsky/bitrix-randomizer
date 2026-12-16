@@ -2,13 +2,15 @@
 
 import re
 from hmac import compare_digest
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.core.security import decrypt_token
-from app.database.models import Portal
+from app.database.models import Generator, Portal
 from app.integrations.bitrix24.crm import Bitrix24CRMClient
 from app.schemas.robots import Bitrix24RobotRequest
+from app.services.generator_management_service import GeneratorManagementService
 from app.services.portal_service import PortalService
 
 
@@ -29,6 +31,7 @@ class Bitrix24RobotService:
         """Initialize the service."""
         self.portal_service = PortalService(db)
         self.crm_client = Bitrix24CRMClient()
+        self.generator_service = GeneratorManagementService(db)
 
     def validate_request(self, request: Bitrix24RobotRequest) -> Portal:
         """Verify the application token and return the installed portal."""
@@ -126,6 +129,17 @@ class Bitrix24RobotService:
         return await self.crm_client.list_deal_custom_fields(
             client_endpoint=portal.client_endpoint,
             access_token=access_token,
+        )
+
+    def get_generator(
+        self,
+        portal: Portal,
+        generator_id: UUID,
+    ) -> Generator | None:
+        """Get an active generator belonging to the current portal."""
+        return self.generator_service.get_generator(
+            portal_id=portal.id,
+            generator_id=generator_id,
         )
 
     async def update_deal(

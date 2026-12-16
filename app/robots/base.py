@@ -3,15 +3,16 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.schemas.generator import NumberConfig, TextConfig
+
 
 class RobotHandler(Protocol):
     """Interface implemented by a typed robot handler."""
 
     result_type: str
-    target_field: str
 
-    def generate(self) -> int | str:
-        """Generate a value of the handler's result type."""
+    def generate(self, config: NumberConfig | TextConfig) -> int | str:
+        """Generate a value using the saved generator configuration."""
 
 
 @dataclass(frozen=True)
