@@ -99,7 +99,7 @@ onMounted(loadSettings)
 </script>
 
 <template>
-  <section class="flex h-full min-h-0 flex-col gap-6">
+  <section class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto pb-6">
     <div>
       <h1 class="text-2xl font-semibold text-default">Настройка CRM-робота</h1>
 
@@ -128,7 +128,7 @@ onMounted(loadSettings)
         </B24Button>
       </B24Card>
 
-      <B24Card v-else>
+      <B24Card v-else class="shrink-0">
         <form class="space-y-6" @submit.prevent="saveSettings">
           <!-- Тип робота -->
           <div class="space-y-2">
