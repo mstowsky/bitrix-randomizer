@@ -94,6 +94,11 @@ class Bitrix24CRMClient:
             client_endpoint=client_endpoint,
             access_token=access_token,
             method="crm.deal.userfield.list",
+            params={
+                "filter": {
+                    "LANG": "ru",
+                },
+            },
         )
 
         result = response_data.get("result")
