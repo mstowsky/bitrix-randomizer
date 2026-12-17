@@ -1,4 +1,4 @@
-"""REST API 3.0 client for Bitrix24 CRM deals."""
+"""REST API client for Bitrix24 CRM deals."""
 
 from app.integrations.bitrix24.client import Bitrix24RESTClient
 
@@ -51,74 +51,78 @@ class Bitrix24CRMClient:
         client_endpoint: str,
         access_token: str,
     ) -> list[dict[str, object]]:
-        """Retrieve standard fields configured for CRM deals."""
+        """Retrieve standard deal fields using REST API 2.0."""
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
-            method="crm.deal.field.list",
-            params={
-                "select": [
-                    "name",
-                    "type",
-                    "title",
-                    "multiple",
-                    "editable",
-                ],
-            },
+            method="crm.deal.fields",
         )
 
         result = response_data.get("result")
 
         if not isinstance(result, dict):
-            raise ValueError("Invalid result from Bitrix24 crm.deal.field.list.")
+            raise ValueError("Invalid result from Bitrix24 crm.deal.fields.")
 
-        items = result.get("items")
+        fields: list[dict[str, object]] = []
 
-        if not isinstance(items, list):
-            raise ValueError("Invalid deal fields list from Bitrix24.")
+        for name, metadata in result.items():
+            if not isinstance(name, str) or not name:
+                continue
 
-        if not all(isinstance(item, dict) for item in items):
-            raise ValueError("Invalid deal field item from Bitrix24.")
+            if not isinstance(metadata, dict):
+                raise ValueError("Invalid deal field metadata from Bitrix24.")
 
-        return items
+            fields.append(
+                {
+                    "name": name,
+                    "title": metadata.get("title"),
+                    "type": metadata.get("type"),
+                    "editable": metadata.get("isReadOnly") is False,
+                    "multiple": metadata.get("isMultiple", False),
+                }
+            )
+
+        return fields
 
     async def list_deal_custom_fields(
         self,
         client_endpoint: str,
         access_token: str,
     ) -> list[dict[str, object]]:
-        """Retrieve custom fields configured for CRM deals."""
+        """Retrieve custom deal fields using REST API 2.0."""
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
-            method="crm.deal.field.custom.list",
-            params={
-                "select": [
-                    "id",
-                    "name",
-                    "userTypeId",
-                    "editFormLabel",
-                ],
-                "order": {
-                    "name": "asc",
-                },
-            },
+            method="crm.deal.userfield.list",
         )
 
         result = response_data.get("result")
 
-        if not isinstance(result, dict):
-            raise ValueError("Invalid result from Bitrix24 crm.deal.field.custom.list.")
+        if not isinstance(result, list):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.userfield.list.")
 
-        items = result.get("items")
+        fields: list[dict[str, object]] = []
 
-        if not isinstance(items, list):
-            raise ValueError("Invalid custom fields list from Bitrix24.")
+        for field in result:
+            if not isinstance(field, dict):
+                raise ValueError("Invalid custom deal field from Bitrix24.")
 
-        if not all(isinstance(item, dict) for item in items):
-            raise ValueError("Invalid custom field item from Bitrix24.")
+            name = field.get("FIELD_NAME")
 
-        return items
+            if not isinstance(name, str) or not name:
+                continue
+
+            label = field.get("EDIT_FORM_LABEL")
+
+            fields.append(
+                {
+                    "name": name,
+                    "userTypeId": field.get("USER_TYPE_ID"),
+                    "editFormLabel": label,
+                }
+            )
+
+        return fields
 
     async def update_deal(
         self,
