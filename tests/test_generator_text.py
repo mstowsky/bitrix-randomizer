@@ -131,3 +131,59 @@ def test_generate_text_with_invalid_length(length: int) -> None:
             use_uppercase=True,
             use_lowercase=False,
         )
+
+
+def test_generate_text_with_spaces_enabled(monkeypatch) -> None:
+    """Spaces are included in the alphabet when allow_spaces is enabled."""
+    captured = {}
+
+    def mock_choices(population, *, k):
+        captured["alphabet"] = population
+        return [population[0]] * k
+
+    monkeypatch.setattr(
+        "app.generators.text.random.choices",
+        mock_choices,
+    )
+
+    result = generate_text(
+        20,
+        use_russian=False,
+        use_english=True,
+        use_digits=False,
+        use_special_chars=False,
+        use_uppercase=True,
+        use_lowercase=False,
+        allow_spaces=True,
+    )
+
+    assert len(result) == 20
+    assert " " in captured["alphabet"]
+
+
+def test_generate_text_with_spaces_disabled(monkeypatch) -> None:
+    """Spaces are excluded from the alphabet when allow_spaces is disabled."""
+    captured = {}
+
+    def mock_choices(population, *, k):
+        captured["alphabet"] = population
+        return [population[0]] * k
+
+    monkeypatch.setattr(
+        "app.generators.text.random.choices",
+        mock_choices,
+    )
+
+    result = generate_text(
+        20,
+        use_russian=False,
+        use_english=True,
+        use_digits=False,
+        use_special_chars=False,
+        use_uppercase=True,
+        use_lowercase=False,
+        allow_spaces=False,
+    )
+
+    assert len(result) == 20
+    assert " " not in captured["alphabet"]

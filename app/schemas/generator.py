@@ -42,6 +42,7 @@ class TextConfig(SchemaBase):
     use_special_chars: bool = Field(strict=True)
     use_uppercase: bool = Field(strict=True)
     use_lowercase: bool = Field(strict=True)
+    allow_spaces: bool = Field(default=False, strict=True)
 
 
 class GeneratorCreate(SchemaBase):

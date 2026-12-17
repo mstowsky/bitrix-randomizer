@@ -15,6 +15,7 @@ def generate_text(
     use_special_chars: bool,
     use_uppercase: bool,
     use_lowercase: bool,
+    allow_spaces: bool = False,
 ) -> str:
     """Generate random text using the selected character groups and case."""
 
@@ -31,6 +32,7 @@ def generate_text(
         ("use_special_chars", use_special_chars),
         ("use_uppercase", use_uppercase),
         ("use_lowercase", use_lowercase),
+        ("allow_spaces", allow_spaces),
     )
 
     for name, value in flags:
@@ -79,6 +81,9 @@ def generate_text(
 
     if use_special_chars:
         alphabet += SPECIAL_CHARACTERS
+
+    if allow_spaces:
+        alphabet += " "
 
     if not alphabet:
         raise ValueError("At least one effective character set must be selected")

@@ -224,6 +224,7 @@ async def preview_generator(
             use_special_chars=config.use_special_chars,
             use_uppercase=config.use_uppercase,
             use_lowercase=config.use_lowercase,
+            allow_spaces=config.allow_spaces,
         )
 
     return GeneratorPreviewResponse(result=result)

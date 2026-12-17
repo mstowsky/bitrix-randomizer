@@ -25,6 +25,7 @@ class GeneratorService:
         use_special_chars: bool,
         use_uppercase: bool,
         use_lowercase: bool,
+        allow_spaces: bool = False,
     ) -> str:
         """Generate random text using the selected character groups and case."""
         return generate_random_text(
@@ -35,4 +36,5 @@ class GeneratorService:
             use_special_chars=use_special_chars,
             use_uppercase=use_uppercase,
             use_lowercase=use_lowercase,
+            allow_spaces=allow_spaces,
         )

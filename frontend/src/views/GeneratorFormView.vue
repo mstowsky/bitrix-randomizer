@@ -30,7 +30,8 @@ const form = reactive({
   use_digits: false,
   use_special_chars: false,
   use_uppercase: false,
-  use_lowercase: false
+  use_lowercase: false,
+  allow_spaces: false
 })
 
 const loading = ref(false)
@@ -54,7 +55,8 @@ function getTextConfig() {
     use_digits: form.use_digits,
     use_special_chars: form.use_special_chars,
     use_uppercase: form.use_uppercase,
-    use_lowercase: form.use_lowercase
+    use_lowercase: form.use_lowercase,
+    allow_spaces: form.allow_spaces
   }
 }
 
@@ -147,7 +149,8 @@ watch(
     form.use_digits,
     form.use_special_chars,
     form.use_uppercase,
-    form.use_lowercase
+    form.use_lowercase,
+    form.allow_spaces
   ],
   () => {
     previewResult.value = null
@@ -171,6 +174,7 @@ function populateForm(generator) {
     form.use_special_chars = generator.config.use_special_chars
     form.use_uppercase = generator.config.use_uppercase
     form.use_lowercase = generator.config.use_lowercase
+    form.allow_spaces = generator.config.allow_spaces ?? false
   }
 }
 
@@ -475,6 +479,14 @@ onMounted(loadGenerator)
                   <p class="text-xs text-description">
                     Если ни один вариант не выбран, будут использоваться оба регистра.
                   </p>
+                  <label class="mt-4 flex items-center gap-2 text-sm text-default">
+                    <input
+                      v-model="form.allow_spaces"
+                      type="checkbox"
+                      class="size-4 accent-current"
+                    />
+                    Разрешить пробелы
+                  </label>
                 </fieldset>
               </div>
             </div>
