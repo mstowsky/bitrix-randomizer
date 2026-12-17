@@ -235,6 +235,11 @@ async def test_list_deal_custom_fields_success(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
         method="crm.deal.userfield.list",
+        params={
+            "filter": {
+                "LANG": "ru",
+            },
+        },
     )
 
 
