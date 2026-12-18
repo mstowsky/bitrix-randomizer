@@ -332,3 +332,5 @@ async def handle_bitrix24_event(
             status_code=500,
             detail="Failed to process Bitrix24 application event.",
         ) from exc
+
+    return {"status": "ok"}
