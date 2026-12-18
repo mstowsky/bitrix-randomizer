@@ -126,7 +126,6 @@ class Bitrix24RESTClient:
             status_code=status_code,
         )
 
-
     async def call(
         self,
         *,
@@ -165,7 +164,6 @@ class Bitrix24RESTClient:
                 exc.logged = True
 
             raise
-
 
     async def _call(
         self,

@@ -1,5 +1,7 @@
 """Tests for the shared Bitrix24 REST HTTP client."""
 
+from unittest.mock import patch
+
 import httpx
 import pytest
 
@@ -334,3 +336,112 @@ def test_resolve_version_for_crm_custom_fields(
 ) -> None:
     """CRM custom field methods use REST API 3.0."""
     assert rest_client._resolve_version("crm.deal.field.custom.list") == Bitrix24APIVersion.V3
+
+
+@pytest.mark.asyncio
+async def test_call_logs_bitrix_api_error_without_exposing_secrets(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """REST API errors must be logged once without exposing credentials."""
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            400,
+            json={
+                "error": "ACCESS_DENIED",
+                "error_description": "Access denied",
+            },
+        ),
+    )
+
+    with patch.object(
+        client_module.error_logging_service,
+        "log_error",
+    ) as log_error:
+        with pytest.raises(Bitrix24APIError) as exc_info:
+            await rest_client.call(
+                client_endpoint="https://example.bitrix24.com/rest/",
+                access_token="super-secret-token",
+                method="event.get",
+                params={"filter": {"ID": 123}},
+            )
+
+    error = exc_info.value
+
+    assert error.logged is True
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is error
+    assert kwargs["module"] == "bitrix24_rest"
+    assert kwargs["operation"] == "request"
+    assert kwargs["context"] == {
+        "rest_method": "event.get",
+        "error_code": "ACCESS_DENIED",
+        "http_status": 400,
+    }
+
+    serialized = str(kwargs)
+
+    assert "super-secret-token" not in serialized
+    assert "example.bitrix24.com" not in serialized
+
+
+@pytest.mark.asyncio
+async def test_call_logs_transport_error_once(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """HTTP transport errors must be centrally logged."""
+    async_client_class = httpx.AsyncClient
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(
+            "Connection failed",
+            request=request,
+        )
+
+    transport = httpx.MockTransport(handler)
+
+    def async_client_factory(*, timeout: float) -> httpx.AsyncClient:
+        return async_client_class(
+            transport=transport,
+            timeout=timeout,
+        )
+
+    monkeypatch.setattr(
+        client_module.httpx,
+        "AsyncClient",
+        async_client_factory,
+    )
+
+    with patch.object(
+        client_module.error_logging_service,
+        "log_error",
+    ) as log_error:
+        with pytest.raises(Bitrix24APIError) as exc_info:
+            await rest_client.call(
+                client_endpoint="https://example.bitrix24.com/rest/",
+                access_token="super-secret-token",
+                method="event.get",
+            )
+
+    error = exc_info.value
+
+    assert error.logged is True
+    assert error.error_code == "HTTP_TRANSPORT_ERROR"
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["module"] == "bitrix24_rest"
+    assert kwargs["operation"] == "request"
+    assert kwargs["context"] == {
+        "rest_method": "event.get",
+        "error_code": "HTTP_TRANSPORT_ERROR",
+    }
+
+    assert "super-secret-token" not in str(kwargs)

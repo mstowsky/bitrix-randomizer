@@ -379,7 +379,6 @@ async def handle_bitrix24_robot(
                 "Bitrix24 did not accept generated output values.",
             )
 
-
     except Exception as exc:
         event_delivery_error = exc
 
@@ -397,7 +396,6 @@ async def handle_bitrix24_robot(
 
             if isinstance(exc, Bitrix24APIError):
                 exc.logged = True
-
 
     # Report an error only after both delivery channels have been attempted.
     if field_delivery_error is not None or event_delivery_error is not None:

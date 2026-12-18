@@ -118,9 +118,7 @@ class DealFieldResultDelivery:
                 )
                 exc.logged = True
 
-            raise ResultVerificationError(
-                "Failed to verify CRM deal update."
-            ) from exc
+            raise ResultVerificationError("Failed to verify CRM deal update.") from exc
 
         actual_value = updated_deal.get(target_field)
 
