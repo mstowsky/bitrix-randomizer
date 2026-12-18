@@ -144,15 +144,21 @@ async def handle_bitrix24_robot(
                     )
 
             except Exception as exc:
-                error_logging_service.log_error(
-                    error=exc,
-                    module="robots",
-                    operation="notify_missing_generator",
-                    context={
-                        "portal_id": portal.id,
-                        "robot_code": robot.code,
-                    },
-                )
+                event_delivery_error = exc
+
+                if not isinstance(exc, Bitrix24APIError) or not exc.logged:
+                    error_logging_service.log_error(
+                        error=exc,
+                        module="robots",
+                        operation="notify_missing_generator",
+                        context={
+                            "portal_id": portal.id,
+                            "robot_code": robot.code,
+                        },
+                    )
+
+                    if isinstance(exc, Bitrix24APIError):
+                        exc.logged = True
 
             raise HTTPException(
                 status_code=404,
@@ -183,19 +189,21 @@ async def handle_bitrix24_robot(
                 select=["id", "title", "stageId"],
             )
         except Bitrix24APIError as exc:
-            error_logging_service.log_error(
-                error=exc,
-                module="robots",
-                operation="retrieve_deal",
-                context={
-                    "portal_id": portal.id,
-                    "robot_code": robot.code,
-                    "deal_id": deal_id,
-                    "rest_method": exc.method,
-                    "http_status": exc.status_code,
-                    "error_code": exc.error_code,
-                },
-            )
+            if not exc.logged:
+                error_logging_service.log_error(
+                    error=exc,
+                    module="robots",
+                    operation="retrieve_deal",
+                    context={
+                        "portal_id": portal.id,
+                        "robot_code": robot.code,
+                        "deal_id": deal_id,
+                        "rest_method": exc.method,
+                        "http_status": exc.status_code,
+                        "error_code": exc.error_code,
+                    },
+                )
+                exc.logged = True
             raise HTTPException(
                 status_code=502,
                 detail="Failed to retrieve CRM deal.",
@@ -206,18 +214,20 @@ async def handle_bitrix24_robot(
                 portal=portal,
             )
         except Bitrix24APIError as exc:
-            error_logging_service.log_error(
-                error=exc,
-                module="robots",
-                operation="retrieve_deal_custom_fields",
-                context={
-                    "portal_id": portal.id,
-                    "robot_code": robot.code,
-                    "rest_method": exc.method,
-                    "http_status": exc.status_code,
-                    "error_code": exc.error_code,
-                },
-            )
+            if not exc.logged:
+                error_logging_service.log_error(
+                    error=exc,
+                    module="robots",
+                    operation="retrieve_deal_custom_fields",
+                    context={
+                        "portal_id": portal.id,
+                        "robot_code": robot.code,
+                        "rest_method": exc.method,
+                        "http_status": exc.status_code,
+                        "error_code": exc.error_code,
+                    },
+                )
+                exc.logged = True
             raise HTTPException(
                 status_code=502,
                 detail="Failed to retrieve CRM deal custom fields.",
@@ -369,24 +379,25 @@ async def handle_bitrix24_robot(
                 "Bitrix24 did not accept generated output values.",
             )
 
+
     except Exception as exc:
         event_delivery_error = exc
-        error_logging_service.log_error(
-            error=exc,
-            module="robots",
-            operation="return_result_to_business_process",
-            context={
-                "portal_id": portal.id,
-                "robot_code": robot.code,
-                "deal_id": deal_id,
-            },
-        )
-    else:
-        logger.info(
-            "Generated value successfully returned to business process: deal_id=%s, robot_code=%s",
-            deal_id,
-            robot.code,
-        )
+
+        if not isinstance(exc, Bitrix24APIError) or not exc.logged:
+            error_logging_service.log_error(
+                error=exc,
+                module="robots",
+                operation="return_result_to_business_process",
+                context={
+                    "portal_id": str(portal.id),
+                    "robot_code": robot.code,
+                    "deal_id": deal_id,
+                },
+            )
+
+            if isinstance(exc, Bitrix24APIError):
+                exc.logged = True
+
 
     # Report an error only after both delivery channels have been attempted.
     if field_delivery_error is not None or event_delivery_error is not None:

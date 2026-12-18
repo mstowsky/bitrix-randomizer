@@ -75,15 +75,18 @@ class DealFieldResultDelivery:
                 },
             )
         except Bitrix24APIError as exc:
-            self._log_error(
-                error=exc,
-                portal=portal,
-                deal_id=deal_id,
-                operation="update_deal",
-                rest_method=exc.method,
-                http_status=exc.status_code,
-                error_code=exc.error_code,
-            )
+            if not exc.logged:
+                self._log_error(
+                    error=exc,
+                    portal=portal,
+                    deal_id=deal_id,
+                    operation="update_deal",
+                    rest_method=exc.method,
+                    http_status=exc.status_code,
+                    error_code=exc.error_code,
+                )
+                exc.logged = True
+
             raise ResultUpdateError("Failed to update CRM deal.") from exc
 
         if not updated:
@@ -103,16 +106,21 @@ class DealFieldResultDelivery:
                 select=["id", target_field],
             )
         except Bitrix24APIError as exc:
-            self._log_error(
-                error=exc,
-                portal=portal,
-                deal_id=deal_id,
-                operation="verify_deal",
-                rest_method=exc.method,
-                http_status=exc.status_code,
-                error_code=exc.error_code,
-            )
-            raise ResultVerificationError("Failed to verify CRM deal update.") from exc
+            if not exc.logged:
+                self._log_error(
+                    error=exc,
+                    portal=portal,
+                    deal_id=deal_id,
+                    operation="verify_deal",
+                    rest_method=exc.method,
+                    http_status=exc.status_code,
+                    error_code=exc.error_code,
+                )
+                exc.logged = True
+
+            raise ResultVerificationError(
+                "Failed to verify CRM deal update."
+            ) from exc
 
         actual_value = updated_deal.get(target_field)
 

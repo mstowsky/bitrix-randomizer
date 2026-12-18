@@ -4,6 +4,8 @@ from enum import StrEnum
 
 import httpx
 
+from app.core.error_logging import error_logging_service
+
 
 class Bitrix24APIVersion(StrEnum):
     """Supported Bitrix24 REST API versions."""
@@ -27,6 +29,7 @@ class Bitrix24APIError(Exception):
         self.error_code = error_code
         self.description = description
         self.status_code = status_code
+        self.logged = False
 
         message = f"Bitrix24 API error in {method}: {error_code}"
         if description:
@@ -123,7 +126,48 @@ class Bitrix24RESTClient:
             status_code=status_code,
         )
 
+
     async def call(
+        self,
+        *,
+        client_endpoint: str,
+        access_token: str,
+        method: str,
+        params: dict[str, object] | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, object]:
+        """Send a REST request and centrally log Bitrix24 API errors."""
+        try:
+            return await self._call(
+                client_endpoint=client_endpoint,
+                access_token=access_token,
+                method=method,
+                params=params,
+                idempotency_key=idempotency_key,
+            )
+        except Bitrix24APIError as exc:
+            if not exc.logged:
+                context = {
+                    "rest_method": exc.method,
+                    "error_code": exc.error_code,
+                }
+
+                if exc.status_code is not None:
+                    context["http_status"] = exc.status_code
+
+                error_logging_service.log_error(
+                    error=exc,
+                    module="bitrix24_rest",
+                    operation="request",
+                    context=context,
+                )
+
+                exc.logged = True
+
+            raise
+
+
+    async def _call(
         self,
         *,
         client_endpoint: str,
