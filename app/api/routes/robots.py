@@ -345,17 +345,6 @@ async def handle_bitrix24_robot(
         )
     except Exception as exc:
         field_delivery_error = exc
-        error_logging_service.log_error(
-            error=exc,
-            module="robots",
-            operation="deliver_result_to_crm",
-            context={
-                "portal_id": portal.id,
-                "robot_code": robot.code,
-                "deal_id": deal_id,
-                "generator_id": generator.id,
-            },
-        )
     else:
         logger.info(
             "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",

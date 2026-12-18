@@ -1,5 +1,6 @@
 """Service for delivering generated values to Bitrix24 CRM."""
 
+from app.core.error_logging import error_logging_service
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.services.robot_service import Bitrix24RobotService
 
@@ -23,6 +24,39 @@ class DealFieldResultDelivery:
         """Initialize the delivery service."""
         self.robot_service = robot_service
 
+    @staticmethod
+    def _log_error(
+        *,
+        error: Exception,
+        portal: object,
+        deal_id: int,
+        operation: str,
+        rest_method: str | None = None,
+        http_status: int | None = None,
+        error_code: str | None = None,
+    ) -> None:
+        """Register a sanitized result delivery error."""
+        context = {
+            "portal_id": str(portal.id),
+            "deal_id": deal_id,
+        }
+
+        if rest_method is not None:
+            context["rest_method"] = rest_method
+
+        if http_status is not None:
+            context["http_status"] = http_status
+
+        if error_code is not None:
+            context["error_code"] = error_code
+
+        error_logging_service.log_error(
+            error=error,
+            module="result_delivery",
+            operation=operation,
+            context=context,
+        )
+
     async def deliver(
         self,
         *,
@@ -41,10 +75,26 @@ class DealFieldResultDelivery:
                 },
             )
         except Bitrix24APIError as exc:
+            self._log_error(
+                error=exc,
+                portal=portal,
+                deal_id=deal_id,
+                operation="update_deal",
+                rest_method=exc.method,
+                http_status=exc.status_code,
+                error_code=exc.error_code,
+            )
             raise ResultUpdateError("Failed to update CRM deal.") from exc
 
         if not updated:
-            raise ResultUpdateError("Bitrix24 did not confirm CRM deal update.")
+            error = ResultUpdateError("Bitrix24 did not confirm CRM deal update.")
+            self._log_error(
+                error=error,
+                portal=portal,
+                deal_id=deal_id,
+                operation="update_deal",
+            )
+            raise error
 
         try:
             updated_deal = await self.robot_service.get_deal(
@@ -53,9 +103,25 @@ class DealFieldResultDelivery:
                 select=["id", target_field],
             )
         except Bitrix24APIError as exc:
+            self._log_error(
+                error=exc,
+                portal=portal,
+                deal_id=deal_id,
+                operation="verify_deal",
+                rest_method=exc.method,
+                http_status=exc.status_code,
+                error_code=exc.error_code,
+            )
             raise ResultVerificationError("Failed to verify CRM deal update.") from exc
 
         actual_value = updated_deal.get(target_field)
 
         if actual_value != value:
-            raise ResultVerificationError("CRM deal update verification failed.")
+            error = ResultVerificationError("CRM deal update verification failed.")
+            self._log_error(
+                error=error,
+                portal=portal,
+                deal_id=deal_id,
+                operation="verify_deal",
+            )
+            raise error
