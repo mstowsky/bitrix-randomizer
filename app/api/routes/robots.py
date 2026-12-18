@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.error_logging import error_logging_service
 from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
@@ -20,7 +21,7 @@ from app.services.robot_service import (
     InvalidRobotApplicationToken,
     InvalidRobotContext,
 )
-from app.core.error_logging import error_logging_service
+
 
 router = APIRouter()
 
@@ -202,46 +203,46 @@ async def handle_bitrix24_robot(
                 deal_id=deal_id,
                 select=["id", "title", "stageId"],
             )
-            except Bitrix24APIError as exc:
-                error_logging_service.log_error(
-                    error=exc,
-                    module="robots",
-                    operation="retrieve_deal",
-                    context={
-                        "portal_id": portal.id,
-                        "robot_code": robot.code,
-                        "deal_id": deal_id,
-                        "rest_method": exc.method,
-                        "http_status": exc.status_code,
-                        "error_code": exc.error_code,
-                    },
-                )
-                raise HTTPException(
-                    status_code=502,
-                    detail="Failed to retrieve CRM deal.",
-                ) from exc
+        except Bitrix24APIError as exc:
+            error_logging_service.log_error(
+                error=exc,
+                module="robots",
+                operation="retrieve_deal",
+                context={
+                    "portal_id": portal.id,
+                    "robot_code": robot.code,
+                    "deal_id": deal_id,
+                    "rest_method": exc.method,
+                    "http_status": exc.status_code,
+                    "error_code": exc.error_code,
+                },
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to retrieve CRM deal.",
+            ) from exc
 
         try:
             custom_fields = await service.list_deal_custom_fields(
                 portal=portal,
             )
-            except Bitrix24APIError as exc:
-                error_logging_service.log_error(
-                    error=exc,
-                    module="robots",
-                    operation="retrieve_deal_custom_fields",
-                    context={
-                        "portal_id": portal.id,
-                        "robot_code": robot.code,
-                        "rest_method": exc.method,
-                        "http_status": exc.status_code,
-                        "error_code": exc.error_code,
-                    },
-                )
-                raise HTTPException(
-                    status_code=502,
-                    detail="Failed to retrieve CRM deal custom fields.",
-                ) from exc
+        except Bitrix24APIError as exc:
+            error_logging_service.log_error(
+                error=exc,
+                module="robots",
+                operation="retrieve_deal_custom_fields",
+                context={
+                    "portal_id": portal.id,
+                    "robot_code": robot.code,
+                    "rest_method": exc.method,
+                    "http_status": exc.status_code,
+                    "error_code": exc.error_code,
+                },
+            )
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to retrieve CRM deal custom fields.",
+            ) from exc
 
         logger.info(
             "CRM deal custom fields retrieved: %s",
@@ -317,20 +318,22 @@ async def handle_bitrix24_robot(
 
     if expected_type is None:
         error_logging_service.log_error(
-            error=exc,
+            error=ValueError(
+                f"Unsupported robot result type: {robot.handler.result_type}"
+            ),
             module="robots",
-            operation="validate_generator_config",
+            operation="validate_result_type",
             context={
                 "portal_id": portal.id,
                 "robot_code": robot.code,
                 "deal_id": deal_id,
-                "generator_id": generator.id,
             },
         )
         raise HTTPException(
             status_code=500,
             detail="Unsupported robot result type.",
         )
+
 
     if type(generated_value) is not expected_type:
         error_logging_service.log_error(
@@ -365,19 +368,19 @@ async def handle_bitrix24_robot(
             target_field=target_field,
             value=generated_value,
         )
-        except Exception as exc:
-        field_delivery_error = exc
-        error_logging_service.log_error(
-            error=exc,
-            module="robots",
-            operation="deliver_result_to_crm",
-            context={
-                "portal_id": portal.id,
-                "robot_code": robot.code,
-                "deal_id": deal_id,
-                "generator_id": generator.id,
-            },
-        )
+    except Exception as exc:
+    field_delivery_error = exc
+    error_logging_service.log_error(
+        error=exc,
+        module="robots",
+        operation="deliver_result_to_crm",
+        context={
+            "portal_id": portal.id,
+            "robot_code": robot.code,
+            "deal_id": deal_id,
+            "generator_id": generator.id,
+        },
+    )
     else:
         logger.info(
             "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
