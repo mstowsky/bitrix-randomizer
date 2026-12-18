@@ -253,15 +253,20 @@ async def test_call_detects_http_error_with_non_json_body(
 
 
 @pytest.mark.asyncio
-async def test_call_detects_http_transport_error(
+async def test_call_detects_http_transport_error_without_exposing_url(
     rest_client: Bitrix24RESTClient,
     monkeypatch,
 ) -> None:
-    """Convert connection errors into the shared API exception."""
+    """Convert transport errors without exposing sensitive endpoint URLs."""
+    sensitive_endpoint = "https://example.bitrix24.com/rest/secret-endpoint"
+
     async_client_class = httpx.AsyncClient
 
     def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("Connection failed", request=request)
+        raise httpx.ConnectError(
+            f"Connection failed: {request.url}",
+            request=request,
+        )
 
     transport = httpx.MockTransport(handler)
 
@@ -276,12 +281,17 @@ async def test_call_detects_http_transport_error(
 
     with pytest.raises(Bitrix24APIError) as exc_info:
         await rest_client.call(
-            client_endpoint="https://example.bitrix24.com/rest/",
+            client_endpoint=sensitive_endpoint,
             access_token="test-token",
             method="event.get",
         )
 
-    assert exc_info.value.error_code == "HTTP_TRANSPORT_ERROR"
+    error = exc_info.value
+
+    assert error.error_code == "HTTP_TRANSPORT_ERROR"
+    assert error.description == "Failed to communicate with Bitrix24."
+    assert "secret-endpoint" not in str(error)
+    assert isinstance(error.__cause__, httpx.ConnectError)
 
 
 @pytest.mark.asyncio

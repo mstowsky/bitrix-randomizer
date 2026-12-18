@@ -163,7 +163,7 @@ class Bitrix24RESTClient:
             raise Bitrix24APIError(
                 method=method,
                 error_code="HTTP_TRANSPORT_ERROR",
-                description=str(exc),
+                description="Failed to communicate with Bitrix24.",
             ) from exc
 
         try:
