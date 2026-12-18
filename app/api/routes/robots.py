@@ -1,7 +1,6 @@
 """Bitrix24 CRM robot endpoints."""
 
 import logging
-from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -28,34 +27,6 @@ DB_DEPENDENCY = Depends(get_db)
 
 logger = logging.getLogger(__name__)
 
-SENSITIVE_KEYWORDS = (
-    "token",
-    "secret",
-    "password",
-    "authorization",
-    "credential",
-    "api_key",
-    "cookie",
-)
-
-
-def redact_sensitive_values(value: Any) -> Any:
-    """Recursively redact sensitive values in a payload."""
-    if isinstance(value, dict):
-        return {
-            key: (
-                "***REDACTED***"
-                if any(keyword in str(key).lower() for keyword in SENSITIVE_KEYWORDS)
-                else redact_sensitive_values(item)
-            )
-            for key, item in value.items()
-        }
-
-    if isinstance(value, list):
-        return [redact_sensitive_values(item) for item in value]
-
-    return value
-
 
 @router.post("/robots/bitrix24", tags=["robots"])
 async def handle_bitrix24_robot(
@@ -75,8 +46,7 @@ async def handle_bitrix24_robot(
     try:
         payload = parse_robot_form_payload(await request.body())
         logger.info(
-            "Received Bitrix24 CRM robot payload: %s",
-            redact_sensitive_values(payload),
+            "Received Bitrix24 CRM robot request.",
         )
     except (UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(
@@ -163,15 +133,25 @@ async def handle_bitrix24_robot(
                 )
 
                 if not event_accepted:
-                    logger.error(
-                        "Bitrix24 did not accept robot error notification: robot_code=%s",
-                        robot.code,
+                    error_logging_service.log_error(
+                        error=ValueError("Bitrix24 did not accept robot error notification."),
+                        module="robots",
+                        operation="notify_missing_generator",
+                        context={
+                            "portal_id": portal.id,
+                            "robot_code": robot.code,
+                        },
                     )
 
-            except Exception:
-                logger.exception(
-                    "Failed to notify Bitrix24 about missing generator: robot_code=%s",
-                    robot.code,
+            except Exception as exc:
+                error_logging_service.log_error(
+                    error=exc,
+                    module="robots",
+                    operation="notify_missing_generator",
+                    context={
+                        "portal_id": portal.id,
+                        "robot_code": robot.code,
+                    },
                 )
 
             raise HTTPException(
