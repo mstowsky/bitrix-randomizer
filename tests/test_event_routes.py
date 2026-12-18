@@ -1,6 +1,6 @@
 """Tests for Bitrix24 application event endpoints."""
 
-from unittest.mock import AsyncMock, Mock, call
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import httpx
 import pytest
@@ -561,3 +561,113 @@ def test_install_event_without_base_url_returns_500(
     assert response.json()["detail"] == ("Bitrix24 base URL is not configured.")
     oauth_client.validate_installation.assert_not_awaited()
     service.handle_app_install.assert_not_called()
+
+
+def test_install_event_oauth_error_is_logged(
+    client,
+    installation_mocks,
+):
+    """OAuth validation errors are logged without exposing credentials."""
+    service, oauth_validate, _ = installation_mocks
+
+    from app.integrations.bitrix24.oauth import Bitrix24OAuthError
+
+    oauth_error = Bitrix24OAuthError(
+        "invalid_token",
+        "Invalid access token",
+    )
+    oauth_validate.side_effect = oauth_error
+
+    with patch(
+        "app.api.routes.events.error_logging_service.log_error",
+    ) as log_error:
+        response = client.post(
+            "/events/bitrix24",
+            json=make_install_payload(),
+        )
+
+    assert response.status_code == 403
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is oauth_error
+    assert kwargs["module"] == "bitrix24_oauth"
+    assert kwargs["operation"] == "validate_installation"
+    assert kwargs["context"] == {
+        "event_name": "ONAPPINSTALL",
+    }
+
+    assert "test-access-token" not in str(kwargs)
+    assert "test-refresh-token" not in str(kwargs)
+    assert "test-application-token" not in str(kwargs)
+
+    service.handle_app_install.assert_not_called()
+
+
+def test_install_event_does_not_log_already_logged_rest_error(
+    client,
+    installation_mocks,
+):
+    """REST errors logged by the shared client are not duplicated."""
+    service, _, ensure_handler = installation_mocks
+
+    api_error = Bitrix24APIError(
+        method="event.bind",
+        error_code="ERROR_EVENT_NOT_FOUND",
+        description="Event not found",
+        status_code=200,
+    )
+    api_error.logged = True
+
+    ensure_handler.side_effect = api_error
+
+    with patch(
+        "app.api.routes.events.error_logging_service.log_error",
+    ) as log_error:
+        response = client.post(
+            "/events/bitrix24",
+            json=make_install_payload(),
+        )
+
+    assert response.status_code == 502
+    log_error.assert_not_called()
+
+    service.mark_installation_ready.assert_not_called()
+
+
+def test_install_event_unexpected_error_is_logged(
+    client,
+    installation_mocks,
+):
+    """Unexpected lifecycle errors are logged and return a safe response."""
+    service, _, _ = installation_mocks
+
+    service.handle_app_install.side_effect = RuntimeError(
+        "Database operation failed",
+    )
+
+    with patch(
+        "app.api.routes.events.error_logging_service.log_error",
+    ) as log_error:
+        response = client.post(
+            "/events/bitrix24",
+            json=make_install_payload(),
+        )
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "Failed to process Bitrix24 application event.",
+    }
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert isinstance(kwargs["error"], RuntimeError)
+    assert kwargs["module"] == "events"
+    assert kwargs["operation"] == "process_lifecycle_event"
+    assert kwargs["context"] == {
+        "event_name": "ONAPPINSTALL",
+    }
