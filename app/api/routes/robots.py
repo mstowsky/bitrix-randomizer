@@ -22,7 +22,6 @@ from app.services.robot_service import (
     InvalidRobotContext,
 )
 
-
 router = APIRouter()
 
 DB_DEPENDENCY = Depends(get_db)
@@ -318,9 +317,7 @@ async def handle_bitrix24_robot(
 
     if expected_type is None:
         error_logging_service.log_error(
-            error=ValueError(
-                f"Unsupported robot result type: {robot.handler.result_type}"
-            ),
+            error=ValueError(f"Unsupported robot result type: {robot.handler.result_type}"),
             module="robots",
             operation="validate_result_type",
             context={
@@ -334,12 +331,10 @@ async def handle_bitrix24_robot(
             detail="Unsupported robot result type.",
         )
 
-
     if type(generated_value) is not expected_type:
         error_logging_service.log_error(
             error=TypeError(
-                f"Expected {expected_type.__name__}, "
-                f"received {type(generated_value).__name__}"
+                f"Expected {expected_type.__name__}, received {type(generated_value).__name__}"
             ),
             module="robots",
             operation="validate_generated_value",
@@ -369,18 +364,18 @@ async def handle_bitrix24_robot(
             value=generated_value,
         )
     except Exception as exc:
-    field_delivery_error = exc
-    error_logging_service.log_error(
-        error=exc,
-        module="robots",
-        operation="deliver_result_to_crm",
-        context={
-            "portal_id": portal.id,
-            "robot_code": robot.code,
-            "deal_id": deal_id,
-            "generator_id": generator.id,
-        },
-    )
+        field_delivery_error = exc
+        error_logging_service.log_error(
+            error=exc,
+            module="robots",
+            operation="deliver_result_to_crm",
+            context={
+                "portal_id": portal.id,
+                "robot_code": robot.code,
+                "deal_id": deal_id,
+                "generator_id": generator.id,
+            },
+        )
     else:
         logger.info(
             "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
@@ -427,9 +422,7 @@ async def handle_bitrix24_robot(
     # Report an error only after both delivery channels have been attempted.
     if field_delivery_error is not None or event_delivery_error is not None:
         error_logging_service.log_error(
-            error=RuntimeError(
-                "Robot result delivery partially or fully failed."
-            ),
+            error=RuntimeError("Robot result delivery partially or fully failed."),
             module="robots",
             operation="complete_result_delivery",
             context={
