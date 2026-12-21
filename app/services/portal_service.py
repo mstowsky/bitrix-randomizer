@@ -1,10 +1,13 @@
 """Service for managing connected Bitrix24 portals."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import httpx
 from sqlalchemy.orm import Session
 
+from app.core.error_logging import error_logging_service
 from app.core.security import decrypt_token, encrypt_token
 from app.database.models import Portal
 from app.database.repositories.portal_repository import PortalRepository
@@ -146,10 +149,41 @@ class PortalService:
 
         try:
             token_data = await oauth_client.refresh_token(refresh_token)
+
         except Bitrix24OAuthError as exc:
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="refresh_token",
+                context={
+                    "portal_id": str(portal.id),
+                    "error_code": exc.error,
+                },
+                level=(logging.WARNING if exc.error == "invalid_grant" else logging.ERROR),
+            )
+
+            exc.logged = True
+
             if exc.error == "invalid_grant":
                 self._mark_portal_inactive(portal)
                 raise PortalReauthorizationRequired from exc
+
+            raise
+
+        except httpx.HTTPError as exc:
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="refresh_token",
+                context={
+                    "portal_id": str(portal.id),
+                    "http_status": (
+                        exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+                    ),
+                },
+            )
+
+            exc.logged = True
             raise
 
         # Ensure that the refreshed credentials belong to the requested portal.

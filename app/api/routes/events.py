@@ -245,15 +245,20 @@ async def handle_bitrix24_event(
         raise HTTPException(status_code=403, detail="Forbidden") from exc
 
     except Bitrix24OAuthError as exc:
-        error_logging_service.log_error(
-            error=exc,
-            module="bitrix24_oauth",
-            operation="validate_installation",
-            context={"event_name": event_name},
-            level=logging.WARNING,
-        )
+        if not exc.logged:
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="validate_installation",
+                context={"event_name": event_name},
+                level=logging.WARNING,
+            )
+            exc.logged = True
 
-        raise HTTPException(status_code=403, detail="Forbidden") from exc
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden",
+        ) from exc
 
     except ValueError as exc:
         error_logging_service.log_error(
@@ -305,12 +310,13 @@ async def handle_bitrix24_event(
         ) from exc
 
     except httpx.HTTPError as exc:
-        error_logging_service.log_error(
-            error=exc,
-            module="bitrix24_oauth",
-            operation="validate_installation",
-            context={"event_name": event_name},
-        )
+        if not getattr(exc, "logged", False):
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="validate_installation",
+                context={"event_name": event_name},
+            )
 
         raise HTTPException(
             status_code=502,
