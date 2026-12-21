@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 SENSITIVE_KEY_PATTERN = re.compile(
     r"token|secret|password|authorization|credential|api[_-]?key|"
@@ -92,6 +93,9 @@ def sanitize_data(value: Any) -> Any:
 
     if isinstance(value, str):
         return sanitize_string(value)
+
+    if isinstance(value, UUID):
+        return str(value)
 
     if value is None or isinstance(value, (bool, int, float)):
         return value

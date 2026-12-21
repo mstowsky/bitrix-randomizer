@@ -3,6 +3,7 @@
 import json
 import logging
 from unittest.mock import Mock
+from uuid import UUID
 
 import pytest
 
@@ -349,3 +350,47 @@ def test_log_error_does_not_raise_when_logger_fails(
 def test_global_error_logging_service_is_available() -> None:
     """A shared service instance must be available for application modules."""
     assert isinstance(error_logging_service, ErrorLoggingService)
+
+
+def test_sanitize_data_converts_uuid_to_string() -> None:
+    """UUID values must be converted to strings."""
+    identifier = UUID("12345678-1234-5678-1234-567812345678")
+
+    result = sanitize_data(
+        {
+            "portal_id": identifier,
+            "generator_id": identifier,
+        }
+    )
+
+    assert result == {
+        "portal_id": str(identifier),
+        "generator_id": str(identifier),
+    }
+
+
+def test_log_error_preserves_uuid_context_identifiers(
+    service: ErrorLoggingService,
+    logger: Mock,
+) -> None:
+    """UUID identifiers must remain useful in structured log records."""
+    identifier = UUID("12345678-1234-5678-1234-567812345678")
+
+    service.log_error(
+        error=RuntimeError("Operation failed"),
+        module="robots",
+        operation="execute",
+        context={
+            "portal_id": identifier,
+            "generator_id": identifier,
+            "deal_id": 123,
+        },
+    )
+
+    record = get_logged_record(logger)
+
+    assert record["context"] == {
+        "portal_id": str(identifier),
+        "generator_id": str(identifier),
+        "deal_id": 123,
+    }
