@@ -193,24 +193,30 @@ async def test_update_deal_rejects_invalid_result(
 async def test_list_deal_custom_fields_success(
     crm_client: Bitrix24CRMClient,
 ) -> None:
-    """A successful REST 2.0 response returns normalized custom fields."""
+    """A successful REST 3.0 response returns normalized custom fields."""
     fields = [
         {
-            "ID": "101",
-            "FIELD_NAME": "UF_CRM_1234567890",
-            "USER_TYPE_ID": "integer",
-            "EDIT_FORM_LABEL": "Целое число",
+            "id": 101,
+            "name": "UF_CRM_1234567890",
+            "userTypeId": "integer",
+            "editFormLabel": "Целое число",
+            "isMultiple": False,
         },
         {
-            "ID": "102",
-            "FIELD_NAME": "UF_CRM_1234567891",
-            "USER_TYPE_ID": "string",
-            "EDIT_FORM_LABEL": "Строка",
+            "id": 102,
+            "name": "UF_CRM_1234567891",
+            "userTypeId": "string",
+            "editFormLabel": "Строка",
+            "isMultiple": True,
         },
     ]
 
     crm_client.rest_client.call = AsyncMock(
-        return_value={"result": fields},
+        return_value={
+            "result": {
+                "items": fields,
+            },
+        },
     )
 
     result = await crm_client.list_deal_custom_fields(
@@ -223,21 +229,30 @@ async def test_list_deal_custom_fields_success(
             "name": "UF_CRM_1234567890",
             "userTypeId": "integer",
             "editFormLabel": "Целое число",
+            "multiple": False,
         },
         {
             "name": "UF_CRM_1234567891",
             "userTypeId": "string",
             "editFormLabel": "Строка",
+            "multiple": True,
         },
     ]
 
     crm_client.rest_client.call.assert_awaited_once_with(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
-        method="crm.deal.userfield.list",
+        method="crm.deal.field.custom.list",
         params={
-            "filter": {
-                "LANG": "ru",
+            "select": [
+                "id",
+                "name",
+                "userTypeId",
+                "editFormLabel",
+                "isMultiple",
+            ],
+            "order": {
+                "name": "asc",
             },
         },
     )

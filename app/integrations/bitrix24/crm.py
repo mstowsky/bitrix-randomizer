@@ -89,42 +89,52 @@ class Bitrix24CRMClient:
         client_endpoint: str,
         access_token: str,
     ) -> list[dict[str, object]]:
-        """Retrieve custom deal fields using REST API 2.0."""
+        """Retrieve custom deal fields using REST API 3.0."""
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
-            method="crm.deal.userfield.list",
+            method="crm.deal.field.custom.list",
             params={
-                "filter": {
-                    "LANG": "ru",
+                "select": [
+                    "id",
+                    "name",
+                    "userTypeId",
+                    "editFormLabel",
+                    "isMultiple",
+                ],
+                "order": {
+                    "name": "asc",
                 },
             },
         )
 
         result = response_data.get("result")
 
-        if not isinstance(result, list):
-            raise ValueError("Invalid result from Bitrix24 crm.deal.userfield.list.")
+        if not isinstance(result, dict):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.field.custom.list.")
+
+        items = result.get("items")
+
+        if not isinstance(items, list):
+            raise ValueError("Invalid items from Bitrix24 crm.deal.field.custom.list.")
 
         fields: list[dict[str, object]] = []
 
-        for field in result:
+        for field in items:
             if not isinstance(field, dict):
                 raise ValueError("Invalid custom deal field from Bitrix24.")
 
-            name = field.get("FIELD_NAME")
+            name = field.get("name")
 
             if not isinstance(name, str) or not name:
                 continue
 
-            label = field.get("EDIT_FORM_LABEL")
-
             fields.append(
                 {
                     "name": name,
-                    "userTypeId": field.get("USER_TYPE_ID"),
-                    "editFormLabel": label,
-                    "multiple": field.get("MULTIPLE") == "Y",
+                    "userTypeId": field.get("userTypeId"),
+                    "editFormLabel": field.get("editFormLabel"),
+                    "multiple": field.get("isMultiple", False),
                 }
             )
 
