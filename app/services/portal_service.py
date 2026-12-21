@@ -188,7 +188,19 @@ class PortalService:
 
         # Ensure that the refreshed credentials belong to the requested portal.
         if token_data.member_id != portal.member_id:
-            raise ValueError("OAuth response belongs to another portal.")
+            error = ValueError("OAuth response belongs to another portal.")
+
+            error_logging_service.log_error(
+                error=error,
+                module="bitrix24_oauth",
+                operation="refresh_token",
+                context={
+                    "portal_id": str(portal.id),
+                    "error_code": "MEMBER_ID_MISMATCH",
+                },
+            )
+
+            raise error
 
         # Calculate the expiration time using the lifetime returned by Bitrix24.
         expires_at = datetime.now(UTC) + timedelta(seconds=token_data.expires_in)

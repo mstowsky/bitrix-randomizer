@@ -262,7 +262,7 @@ async def test_refresh_portal_tokens_rejects_different_member_id(
     db: MagicMock,
     repository: MagicMock,
 ) -> None:
-    """Tokens belonging to another portal are not persisted."""
+    """Tokens belonging to another portal are logged and not persisted."""
     portal = Portal(
         domain="example.bitrix24.ru",
         member_id="member-123",
@@ -292,12 +292,27 @@ async def test_refresh_portal_tokens_rejects_different_member_id(
             "app.services.portal_service.Bitrix24OAuthClient",
             return_value=oauth_client,
         ),
+        patch(
+            "app.services.portal_service.error_logging_service.log_error",
+        ) as log_error,
         pytest.raises(ValueError, match="another portal"),
     ):
         await service.refresh_portal_tokens(uuid4())
 
+    log_error.assert_called_once()
+
+    logged_error = log_error.call_args.kwargs
+    assert isinstance(logged_error["error"], ValueError)
+    assert logged_error["module"] == "bitrix24_oauth"
+    assert logged_error["operation"] == "refresh_token"
+    assert logged_error["context"] == {
+        "portal_id": str(portal.id),
+        "error_code": "MEMBER_ID_MISMATCH",
+    }
+
     repository.update.assert_not_called()
     db.commit.assert_not_called()
+    db.rollback.assert_not_called()
 
 
 @pytest.mark.anyio
