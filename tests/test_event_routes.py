@@ -165,6 +165,16 @@ def test_install_event_returns_200(client, installation_mocks):
                         "Type": "string",
                         "Required": "Y",
                     },
+                    "multiple_field_mode": {
+                        "Name": "Режим записи в множественное поле",
+                        "Type": "select",
+                        "Options": {
+                            "overwrite": "Перезаписать",
+                            "append": "Добавить",
+                        },
+                        "Default": "overwrite",
+                        "Required": "Y",
+                    },
                 },
                 "RETURN_PROPERTIES": {
                     "generated_value": {

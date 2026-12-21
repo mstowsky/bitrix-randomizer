@@ -47,6 +47,7 @@ class Bitrix24RESTClient:
     # Methods absent from this registry use REST API 2.0.
     API_VERSION_BY_METHOD = {
         # REST API 3.0
+        "crm.deal.field.custom.list": Bitrix24APIVersion.V3,
         "crm.deal.get": Bitrix24APIVersion.V3,
         "crm.deal.update": Bitrix24APIVersion.V3,
         "crm.deal.addfieldvalue": Bitrix24APIVersion.V3,
