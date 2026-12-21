@@ -262,9 +262,9 @@ async def test_list_deal_custom_fields_success(
 async def test_list_deal_custom_fields_rejects_invalid_result(
     crm_client: Bitrix24CRMClient,
 ) -> None:
-    """A response without a result list is rejected."""
+    """A response without a result object is rejected."""
     crm_client.rest_client.call = AsyncMock(
-        return_value={"result": {"items": []}},
+        return_value={"result": []},
     )
 
     with pytest.raises(ValueError, match="Invalid result"):
@@ -283,7 +283,7 @@ async def test_list_deal_custom_fields_rejects_invalid_items(
         return_value={"result": {"items": "invalid"}},
     )
 
-    with pytest.raises(ValueError, match="Invalid result"):
+    with pytest.raises(ValueError, match="Invalid items"):
         await crm_client.list_deal_custom_fields(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",
@@ -296,7 +296,11 @@ async def test_list_deal_custom_fields_rejects_invalid_field_item(
 ) -> None:
     """A custom field item must be an object."""
     crm_client.rest_client.call = AsyncMock(
-        return_value={"result": [None]},
+        return_value={
+            "result": {
+                "items": [None],
+            },
+        },
     )
 
     with pytest.raises(ValueError, match="Invalid custom deal field"):
@@ -419,13 +423,17 @@ async def test_list_deal_custom_fields_rejects_invalid_field(
     """A custom field item that is not an object is rejected."""
     crm_client.rest_client.call = AsyncMock(
         return_value={
-            "result": [
-                {
-                    "FIELD_NAME": "UF_CRM_123456",
-                    "USER_TYPE_ID": "string",
-                },
-                None,
-            ]
+            "result": {
+                "items": [
+                    {
+                        "name": "UF_CRM_123456",
+                        "userTypeId": "string",
+                        "editFormLabel": "Тестовое поле",
+                        "isMultiple": False,
+                    },
+                    None,
+                ],
+            },
         },
     )
 
