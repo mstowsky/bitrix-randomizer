@@ -1,6 +1,7 @@
 """Bitrix24 application event endpoints."""
 
 import json
+import logging
 import re
 from urllib.parse import parse_qs, urljoin
 
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.error_logging import error_logging_service
 from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.integrations.bitrix24.events import (
@@ -122,6 +124,7 @@ async def handle_bitrix24_event(
         ) from exc
 
     service = Bitrix24EventService(db)
+    event_name = event.event
 
     try:
         if isinstance(event, AppInstallEvent):
@@ -227,18 +230,77 @@ async def handle_bitrix24_event(
             service.handle_app_uninstall(event)
 
     except (InvalidApplicationToken, Bitrix24InstallationValidationError) as exc:
+        error_logging_service.log_error(
+            error=exc,
+            module="events",
+            operation=(
+                "validate_uninstall_event"
+                if isinstance(event, AppUninstallEvent)
+                else "validate_installation"
+            ),
+            context={"event_name": event_name},
+            level=logging.WARNING,
+        )
+
         raise HTTPException(status_code=403, detail="Forbidden") from exc
+
     except Bitrix24OAuthError as exc:
-        # The authorization server rejected the supplied installation token.
-        raise HTTPException(status_code=403, detail="Forbidden") from exc
+        if not exc.logged:
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="validate_installation",
+                context={"event_name": event_name},
+                level=logging.WARNING,
+            )
+            exc.logged = True
+
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden",
+        ) from exc
+
     except ValueError as exc:
+        error_logging_service.log_error(
+            error=exc,
+            module="events",
+            operation=(
+                "process_uninstall"
+                if isinstance(event, AppUninstallEvent)
+                else "process_installation"
+            ),
+            context={"event_name": event_name},
+            level=logging.WARNING,
+        )
+
         if isinstance(event, AppUninstallEvent):
             raise HTTPException(status_code=403, detail="Forbidden") from exc
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     except Bitrix24APIError as exc:
+        # REST-клиент уже регистрирует свои ошибки.
+
+        # Повторно журналируем только исключения, пришедшие извне него.
+
+        if not exc.logged:
+            error_logging_service.log_error(
+                error=exc,
+                module="events",
+                operation="register_bitrix24_handler",
+                context={
+                    "event_name": event_name,
+                    "rest_method": exc.method,
+                    "http_status": exc.status_code,
+                    "error_code": exc.error_code,
+                },
+            )
+
+            exc.logged = True
+
         if exc.method.startswith("bizproc.robot."):
             detail = "Failed to register Bitrix24 CRM robot."
+
         else:
             detail = "Failed to register Bitrix24 event handler."
 
@@ -248,9 +310,33 @@ async def handle_bitrix24_event(
         ) from exc
 
     except httpx.HTTPError as exc:
+        if not getattr(exc, "logged", False):
+            error_logging_service.log_error(
+                error=exc,
+                module="bitrix24_oauth",
+                operation="validate_installation",
+                context={"event_name": event_name},
+            )
+
         raise HTTPException(
             status_code=502,
             detail="Failed to communicate with Bitrix24 services.",
+        ) from exc
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        error_logging_service.log_error(
+            error=exc,
+            module="events",
+            operation="process_lifecycle_event",
+            context={"event_name": event_name},
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to process Bitrix24 application event.",
         ) from exc
 
     return {"status": "ok"}

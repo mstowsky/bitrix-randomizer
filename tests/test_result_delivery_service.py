@@ -1,6 +1,6 @@
 """Tests for CRM result delivery service."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -153,3 +153,177 @@ async def test_deliver_raises_error_when_saved_value_differs(
             target_field=TEST_FIELD,
             value=TEST_VALUE,
         )
+
+
+@pytest.mark.asyncio
+async def test_deliver_logs_bitrix_update_error(
+    delivery_context,
+):
+    """REST update errors must be logged with safe diagnostic context."""
+    delivery, robot_service, portal = delivery_context
+
+    api_error = Bitrix24APIError(
+        method="crm.deal.update",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    robot_service.update_deal.side_effect = api_error
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultUpdateError):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+            )
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is api_error
+    assert kwargs["module"] == "result_delivery"
+    assert kwargs["operation"] == "update_deal"
+    assert kwargs["context"] == {
+        "portal_id": str(portal.id),
+        "deal_id": TEST_DEAL_ID,
+        "rest_method": "crm.deal.update",
+        "http_status": 403,
+        "error_code": "ACCESS_DENIED",
+    }
+
+
+@pytest.mark.asyncio
+async def test_deliver_logs_unconfirmed_update(
+    delivery_context,
+):
+    """An unconfirmed update must be logged."""
+    delivery, robot_service, portal = delivery_context
+
+    robot_service.update_deal.return_value = False
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultUpdateError):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+            )
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert isinstance(kwargs["error"], ResultUpdateError)
+    assert kwargs["operation"] == "update_deal"
+    assert kwargs["context"] == {
+        "portal_id": str(portal.id),
+        "deal_id": TEST_DEAL_ID,
+    }
+
+
+@pytest.mark.asyncio
+async def test_deliver_logs_bitrix_verification_error(
+    delivery_context,
+):
+    """REST verification errors must be logged."""
+    delivery, robot_service, portal = delivery_context
+
+    api_error = Bitrix24APIError(
+        method="crm.deal.get",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+
+    robot_service.get_deal.side_effect = api_error
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultVerificationError):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+            )
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is api_error
+    assert kwargs["module"] == "result_delivery"
+    assert kwargs["operation"] == "verify_deal"
+    assert kwargs["context"]["rest_method"] == "crm.deal.get"
+    assert kwargs["context"]["http_status"] == 403
+    assert kwargs["context"]["error_code"] == "ACCESS_DENIED"
+
+
+@pytest.mark.asyncio
+async def test_deliver_logs_value_verification_mismatch(
+    delivery_context,
+):
+    """A saved value mismatch must be logged without exposing the value."""
+    delivery, robot_service, portal = delivery_context
+
+    robot_service.get_deal.return_value = {
+        "id": TEST_DEAL_ID,
+        TEST_FIELD: 99,
+    }
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultVerificationError):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+            )
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert isinstance(kwargs["error"], ResultVerificationError)
+    assert kwargs["module"] == "result_delivery"
+    assert kwargs["operation"] == "verify_deal"
+
+    assert kwargs["context"] == {
+        "portal_id": str(portal.id),
+        "deal_id": TEST_DEAL_ID,
+    }
+
+    assert str(TEST_VALUE) not in str(kwargs["context"])
+
+
+@pytest.mark.asyncio
+async def test_deliver_does_not_log_already_logged_api_error(
+    delivery_context,
+):
+    """An API error logged by the REST client must not be logged again."""
+    delivery, robot_service, portal = delivery_context
+
+    api_error = Bitrix24APIError(
+        method="crm.deal.update",
+        error_code="ACCESS_DENIED",
+        description="Access denied",
+        status_code=403,
+    )
+    api_error.logged = True
+
+    robot_service.update_deal.side_effect = api_error
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultUpdateError):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+            )
+
+    log_error.assert_not_called()

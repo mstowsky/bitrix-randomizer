@@ -15,6 +15,7 @@ class Bitrix24OAuthError(Exception):
     def __init__(self, error: str, description: str) -> None:
         self.error = error
         self.description = description
+        self.logged = False
         super().__init__(f"Bitrix24 OAuth error: {error}")
 
 
