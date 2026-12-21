@@ -124,6 +124,7 @@ class Bitrix24CRMClient:
                     "name": name,
                     "userTypeId": field.get("USER_TYPE_ID"),
                     "editFormLabel": label,
+                    "multiple": field.get("MULTIPLE") == "Y",
                 }
             )
 
@@ -164,3 +165,41 @@ class Bitrix24CRMClient:
             raise ValueError("Invalid update status from Bitrix24 crm.deal.update.")
 
         return updated
+
+    async def add_deal_field_value(
+        self,
+        client_endpoint: str,
+        access_token: str,
+        deal_id: int,
+        field_name: str,
+        value: int | str,
+    ) -> bool:
+        """Append a value to a multiple deal field."""
+        if deal_id <= 0:
+            raise ValueError("Deal ID must be greater than zero.")
+
+        if not field_name.strip():
+            raise ValueError("Deal field name is required.")
+
+        response_data = await self.rest_client.call(
+            client_endpoint=client_endpoint,
+            access_token=access_token,
+            method="crm.deal.addfieldvalue",
+            params={
+                "id": deal_id,
+                "fieldName": field_name,
+                "value": value,
+            },
+        )
+
+        result = response_data.get("result")
+
+        if not isinstance(result, dict):
+            raise ValueError("Invalid result from Bitrix24 crm.deal.addfieldvalue.")
+
+        added = result.get("result")
+
+        if not isinstance(added, bool):
+            raise ValueError("Invalid add status from Bitrix24 crm.deal.addfieldvalue.")
+
+        return added

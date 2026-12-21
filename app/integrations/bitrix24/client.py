@@ -49,6 +49,7 @@ class Bitrix24RESTClient:
         # REST API 3.0
         "crm.deal.get": Bitrix24APIVersion.V3,
         "crm.deal.update": Bitrix24APIVersion.V3,
+        "crm.deal.addfieldvalue": Bitrix24APIVersion.V3,
         # REST API 2.0
         "event.get": Bitrix24APIVersion.V2,
         "event.bind": Bitrix24APIVersion.V2,

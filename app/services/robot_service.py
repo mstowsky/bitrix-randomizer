@@ -165,6 +165,29 @@ class Bitrix24RobotService:
             fields=fields,
         )
 
+    async def add_deal_field_value(
+        self,
+        portal: Portal,
+        deal_id: int,
+        field_name: str,
+        value: int | str,
+    ) -> bool:
+        """Append a value to a multiple deal field."""
+        if not portal.client_endpoint:
+            raise ValueError("Portal REST endpoint is not configured.")
+
+        access_token = await self.portal_service.get_valid_access_token(
+            portal.id,
+        )
+
+        return await self.crm_client.add_deal_field_value(
+            client_endpoint=portal.client_endpoint,
+            access_token=access_token,
+            deal_id=deal_id,
+            field_name=field_name,
+            value=value,
+        )
+
     async def send_event(
         self,
         portal: Portal,
