@@ -24,6 +24,10 @@ const dealFields = ref([])
 const selectedGeneratorId = ref('')
 const selectedTargetField = ref('')
 
+// Режим записи в множественное поле.
+// По умолчанию заменяем существующие значения.
+const selectedMultipleFieldMode = ref('overwrite')
+
 const generatorDeleted = ref(false)
 const generatorResetError = ref('')
 
@@ -55,6 +59,9 @@ async function loadSettings() {
     }
 
     const currentValues = options.current_values || {}
+
+    selectedMultipleFieldMode.value =
+      currentValues.multiple_field_mode === 'append' ? 'append' : 'overwrite'
 
     selectedGeneratorId.value = currentValues.generator_id ? String(currentValues.generator_id) : ''
 
@@ -109,7 +116,8 @@ async function updatePlacementProperties() {
   try {
     await saveRobotPlacementProperties({
       generator_id: selectedGeneratorId.value,
-      target_field: selectedTargetField.value
+      target_field: selectedTargetField.value,
+      multiple_field_mode: selectedMultipleFieldMode.value
     })
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось передать настройки робота в Bitrix24.'
@@ -232,6 +240,35 @@ async function openMainApplication() {
             <p v-if="dealFields.length === 0" class="text-sm text-description">
               В Bitrix24 не найдено доступных полей сделки.
             </p>
+          </div>
+
+          <!-- Настройка записи в множественное поле -->
+          <div class="space-y-2 border-t border-muted pt-5">
+            <p class="text-sm font-medium text-default">Если поле множественное:</p>
+
+            <div class="flex flex-wrap gap-6">
+              <label class="flex items-center gap-2 text-sm text-default cursor-pointer">
+                <input
+                  v-model="selectedMultipleFieldMode"
+                  type="radio"
+                  name="multiple-field-mode"
+                  value="overwrite"
+                  @change="updatePlacementProperties"
+                />
+                Перезаписать
+              </label>
+
+              <label class="flex items-center gap-2 text-sm text-default cursor-pointer">
+                <input
+                  v-model="selectedMultipleFieldMode"
+                  type="radio"
+                  name="multiple-field-mode"
+                  value="append"
+                  @change="updatePlacementProperties"
+                />
+                Добавить
+              </label>
+            </div>
           </div>
 
           <p v-if="saving" class="text-xs text-description">Передаём настройки в Bitrix24...</p>

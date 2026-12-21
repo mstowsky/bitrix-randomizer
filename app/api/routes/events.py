@@ -190,17 +190,27 @@ async def handle_bitrix24_event(
                         },
                         "USE_SUBSCRIPTION": "Y",
                         "PROPERTIES": {
-                            "generator_id": {
-                                "Name": "Генератор",
-                                "Type": "string",
-                                "Required": "Y",
-                            },
-                            "target_field": {
-                                "Name": "Поле сделки",
-                                "Type": "string",
-                                "Required": "Y",
-                            },
-                        },
+    "generator_id": {
+        "Name": "Генератор",
+        "Type": "string",
+        "Required": "Y",
+    },
+    "target_field": {
+        "Name": "Поле сделки",
+        "Type": "string",
+        "Required": "Y",
+    },
+    "multiple_field_mode": {
+        "Name": "Режим записи в множественное поле",
+        "Type": "select",
+        "Options": {
+            "overwrite": "Перезаписать",
+            "append": "Добавить",
+        },
+        "Default": "overwrite",
+        "Required": "Y",
+    },
+},
                         "RETURN_PROPERTIES": {
                             "generated_value": {
                                 "Name": "Сгенерированное значение",
