@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.routes.robots import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
 from app.main import app
+from app.services.result_delivery_service import ResultUpdateError
 
 TEST_DEAL_ID = 17
 TEST_GENERATED_NUMBER = 42
@@ -1082,3 +1083,97 @@ def test_robot_request_append_mode_keeps_single_custom_field_overwrite(
     )
 
     robot_service_mock.add_deal_field_value.assert_not_awaited()
+
+
+def test_robot_returns_success_and_logs_unexpected_crm_delivery_error(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    """Unexpected CRM delivery errors are logged without failing robot execution."""
+    from unittest.mock import AsyncMock, Mock
+
+    configure_valid_robot_request(robot_service_mock)
+
+    unexpected_error = RuntimeError("Unexpected delivery failure")
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.DealFieldResultDelivery.deliver",
+        AsyncMock(side_effect=unexpected_error),
+    )
+
+    log_error = Mock()
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.error_logging_service.log_error",
+        log_error,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    log_error.assert_called_once_with(
+        error=unexpected_error,
+        module="robots",
+        operation="deliver_result_to_crm_field",
+        context={
+            "portal_id": "test-portal-id",
+            "robot_code": NUMBER_ROBOT_CODE,
+            "deal_id": TEST_DEAL_ID,
+            "target_field": TEST_NUMBER_FIELD,
+        },
+    )
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={"generated_value": TEST_GENERATED_NUMBER},
+        log_message="Генератор успешно выполнил работу.",
+    )
+
+
+def test_robot_does_not_log_delivery_error_twice(
+    client,
+    robot_service_mock,
+    monkeypatch,
+):
+    """Expected delivery errors are not logged again by the route."""
+    from unittest.mock import AsyncMock, Mock
+
+    configure_valid_robot_request(robot_service_mock)
+
+    delivery_error = ResultUpdateError("Failed to update CRM deal.")
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.DealFieldResultDelivery.deliver",
+        AsyncMock(side_effect=delivery_error),
+    )
+
+    log_error = Mock()
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.error_logging_service.log_error",
+        log_error,
+    )
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    log_error.assert_not_called()
+
+    robot_service_mock.send_event.assert_awaited_once_with(
+        portal=robot_service_mock.validate_request.return_value,
+        event_token="test-event-token",
+        return_values={"generated_value": TEST_GENERATED_NUMBER},
+        log_message="Генератор успешно выполнил работу.",
+    )

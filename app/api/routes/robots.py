@@ -411,12 +411,6 @@ async def handle_bitrix24_robot(
 
                 if isinstance(exc, Bitrix24APIError):
                     exc.logged = True
-        else:
-            logger.info(
-                "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
-                deal_id,
-                robot.code,
-            )
 
     # Channel 2: return the same generated value to the business process.
     # This attempt is performed even if CRM field delivery has failed.
