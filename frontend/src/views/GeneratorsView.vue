@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { generatorsApi } from '../services/generators'
+import { waitForInstallationReady } from '../services/api'
 import { getBitrix24UserOption, setBitrix24UserOption } from '../services/bitrix24'
 import { useRouter } from 'vue-router'
 
@@ -86,7 +87,12 @@ async function loadGenerators() {
   canRetryLoad.value = false
 
   try {
+    // Wait until Bitrix24 completes the initial application installation.
+    await waitForInstallationReady()
+
+    // Load generators only after installation is ready.
     const result = await generatorsApi.list()
+
     generators.value = Array.isArray(result) ? result : []
   } catch (error) {
     errorMessage.value = error.message || 'Не удалось загрузить генераторы.'

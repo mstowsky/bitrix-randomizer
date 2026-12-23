@@ -12,6 +12,45 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Wait until the initial Bitrix24 application installation is complete.
+ */
+export async function waitForInstallationReady({ timeoutMs = 30000, intervalMs = 1000 } = {}) {
+  const auth = await getBitrix24Auth()
+
+  const deadline = Date.now() + timeoutMs
+
+  while (Date.now() < deadline) {
+    let response
+
+    try {
+      const params = new URLSearchParams({
+        member_id: auth.memberId
+      })
+
+      response = await fetch(`${API_BASE_URL}/install/status?${params.toString()}`)
+    } catch {
+      throw new ApiError('Не удалось проверить состояние установки приложения.', 0)
+    }
+
+    if (!response.ok) {
+      throw new ApiError('Не удалось проверить состояние установки приложения.', response.status)
+    }
+
+    const data = await response.json()
+
+    if (data.ready === true) {
+      return
+    }
+
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, intervalMs)
+    })
+  }
+
+  throw new ApiError('Установка приложения ещё не завершена. Попробуйте повторить попытку.', 408)
+}
+
 export async function apiRequest(path, options = {}) {
   const auth = await getBitrix24Auth()
 
