@@ -14,7 +14,10 @@ from app.integrations.bitrix24.robot_payload import parse_robot_form_payload
 from app.robots.registry import get_robot
 from app.schemas.generator import NumberConfig, TextConfig
 from app.schemas.robots import Bitrix24RobotRequest
-from app.services.result_delivery_service import DealFieldResultDelivery
+from app.services.result_delivery_service import (
+    DealFieldResultDelivery,
+    ResultDeliveryError,
+)
 from app.services.robot_service import (
     Bitrix24RobotService,
     InvalidRobotApplicationToken,
@@ -268,9 +271,24 @@ async def handle_bitrix24_robot(
             None,
         )
 
-        is_multiple = (
-            target_field_metadata is not None and target_field_metadata.get("multiple") is True
-        )
+        if target_field_metadata is None:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Выбранное поле сделки больше не существует. "
+                    "Откройте настройки робота и выберите другое поле."
+                ),
+            )
+
+        if target_field_metadata.get("editable") is not True:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Выбранное поле сделки недоступно для редактирования. Выберите другое поле."
+                ),
+            )
+
+        is_multiple = target_field_metadata.get("multiple") is True
 
     except InvalidRobotContext as exc:
         raise HTTPException(
@@ -362,7 +380,6 @@ async def handle_bitrix24_robot(
     delivery = DealFieldResultDelivery(service)
 
     # Track each delivery channel independently.
-    field_delivery_error: Exception | None = None
     event_delivery_error: Exception | None = None
 
     # Channel 1: save the generated value to the selected CRM deal field.
@@ -376,13 +393,30 @@ async def handle_bitrix24_robot(
             is_multiple=is_multiple,
         )
     except Exception as exc:
-        field_delivery_error = exc
-    else:
-        logger.info(
-            "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
-            deal_id,
-            robot.code,
-        )
+        # Expected delivery errors are already logged by DealFieldResultDelivery.
+        # Log unexpected errors here to avoid losing them.
+        if not isinstance(exc, ResultDeliveryError):
+            if not isinstance(exc, Bitrix24APIError) or not exc.logged:
+                error_logging_service.log_error(
+                    error=exc,
+                    module="robots",
+                    operation="deliver_result_to_crm_field",
+                    context={
+                        "portal_id": str(portal.id),
+                        "robot_code": robot.code,
+                        "deal_id": deal_id,
+                        "target_field": target_field,
+                    },
+                )
+
+                if isinstance(exc, Bitrix24APIError):
+                    exc.logged = True
+        else:
+            logger.info(
+                "CRM deal successfully updated and verified: deal_id=%s, robot_code=%s",
+                deal_id,
+                robot.code,
+            )
 
     # Channel 2: return the same generated value to the business process.
     # This attempt is performed even if CRM field delivery has failed.
@@ -419,22 +453,16 @@ async def handle_bitrix24_robot(
             if isinstance(exc, Bitrix24APIError):
                 exc.logged = True
 
-    # Report an error only after both delivery channels have been attempted.
-    if field_delivery_error is not None or event_delivery_error is not None:
-        error_logging_service.log_error(
-            error=RuntimeError("Robot result delivery partially or fully failed."),
-            module="robots",
-            operation="complete_result_delivery",
-            context={
-                "portal_id": portal.id,
-                "robot_code": robot.code,
-                "deal_id": deal_id,
-            },
-        )
+    # Failure to save the generated value to a CRM field
+    # does not mean that the robot execution itself has failed.
+    # The error has already been registered in the universal error log.
 
+    # Failure to return the output value to the business process
+    # is still an execution error.
+    if event_delivery_error is not None:
         raise HTTPException(
             status_code=502,
-            detail="One or more result delivery channels failed.",
+            detail="Failed to return result to business process.",
         )
 
     return {"result": "success"}

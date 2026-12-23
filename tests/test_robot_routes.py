@@ -535,6 +535,59 @@ def test_robot_request_with_mismatched_generator_type_returns_422(
     robot_service_mock.update_deal.assert_not_awaited()
 
 
+def test_robot_request_with_deleted_target_field_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A robot with a deleted target field is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.list_deal_fields.return_value = [
+        field
+        for field in robot_service_mock.list_deal_fields.return_value
+        if field["name"] != TEST_NUMBER_FIELD
+    ]
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": (
+            "Выбранное поле сделки больше не существует. "
+            "Откройте настройки робота и выберите другое поле."
+        ),
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
+    robot_service_mock.add_deal_field_value.assert_not_awaited()
+
+
+def test_robot_request_with_readonly_target_field_returns_422(
+    client,
+    robot_service_mock,
+):
+    """A robot with a read-only target field is rejected."""
+    configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.list_deal_fields.return_value[0]["editable"] = False
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(),
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": ("Выбранное поле сделки недоступно для редактирования. Выберите другое поле."),
+    }
+
+    robot_service_mock.update_deal.assert_not_awaited()
+    robot_service_mock.add_deal_field_value.assert_not_awaited()
+
+
 def test_robot_request_with_crm_api_error_returns_502(
     client,
     robot_service_mock,
@@ -588,10 +641,8 @@ def test_robot_request_with_update_api_error_returns_502(
         data=make_robot_payload(),
     )
 
-    assert response.status_code == 502
-    assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
-    }
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
 
     robot_service_mock.update_deal.assert_awaited_once()
 
@@ -610,10 +661,8 @@ def test_robot_request_with_failed_update_returns_502(
         data=make_robot_payload(),
     )
 
-    assert response.status_code == 502
-    assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
-    }
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
 
     robot_service_mock.update_deal.assert_awaited_once()
 
@@ -642,10 +691,8 @@ def test_robot_request_with_mismatched_saved_value_returns_502(
         data=make_robot_payload(code=NUMBER_ROBOT_CODE),
     )
 
-    assert response.status_code == 502
-    assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
-    }
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
 
     robot_service_mock.update_deal.assert_awaited_once_with(
         portal=portal,
@@ -811,10 +858,8 @@ def test_robot_returns_value_when_crm_delivery_fails(
         data=make_robot_payload(),
     )
 
-    assert response.status_code == 502
-    assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
-    }
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
 
     robot_service_mock.update_deal.assert_awaited_once()
 
