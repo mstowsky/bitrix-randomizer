@@ -807,7 +807,7 @@ def test_robot_request_with_event_send_api_error_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
+        "detail": "Failed to return result to business process.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
@@ -831,7 +831,7 @@ def test_robot_request_when_event_send_returns_false_returns_502(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
+        "detail": "Failed to return result to business process.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once()
@@ -892,7 +892,7 @@ def test_robot_returns_error_when_business_process_delivery_fails(
 
     assert response.status_code == 502
     assert response.json() == {
-        "detail": "One or more result delivery channels failed.",
+        "detail": "Failed to return result to business process.",
     }
 
     robot_service_mock.update_deal.assert_awaited_once_with(
