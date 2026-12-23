@@ -269,19 +269,27 @@ async def test_list_deal_fields_rejects_invalid_field_metadata(
     crm_client.rest_client.call = AsyncMock(
         return_value={
             "result": {
-                "TITLE": {
-                    "type": "string",
-                    "title": "Название",
-                },
-                "OPPORTUNITY": None,
-            }
+                "items": [
+                    {
+                        "name": "title",
+                        "type": "string",
+                        "title": "Название",
+                        "editable": True,
+                        "multiple": False,
+                    },
+                    None,
+                ],
+            },
         },
     )
 
-    with pytest.raises(ValueError, match="Invalid deal field metadata"):
+    with pytest.raises(
+        ValueError,
+        match="Invalid deal field metadata",
+    ):
         await crm_client.list_deal_fields(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
+            client_endpoint="https://test.bitrix24.ru/rest/",
+            access_token="test-token",
         )
 
 
