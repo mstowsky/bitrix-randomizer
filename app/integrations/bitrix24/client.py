@@ -7,6 +7,92 @@ import httpx
 from app.core.error_logging import error_logging_service
 
 
+def _classify_bitrix_api_error(error_code: str) -> tuple[str, str]:
+    """Return a diagnostic category and a safe troubleshooting hint."""
+    diagnostics = {
+        "BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION": (
+            "entity_not_found",
+            "Сделка не найдена или была удалена. Проверьте существование сделки.",
+        ),
+        "BITRIX_REST_V3_EXCEPTION_UNKNOWNDTOPROPERTYEXCEPTION": (
+            "unknown_field",
+            (
+                "Поле сделки не найдено или недоступно. "
+                "Обновите настройки робота и выберите существующее поле."
+            ),
+        ),
+        "BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION": (
+            "request_validation",
+            "Bitrix24 отклонил структуру запроса. Проверьте параметры и конфигурацию робота.",
+        ),
+        "BITRIX_REST_V3_EXCEPTION_DTOVALIDATIONEXCEPTION": (
+            "field_value_validation",
+            "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля.",
+        ),
+        "ACCESS_DENIED": (
+            "access_denied",
+            (
+                "Bitrix24 отказал в доступе. Проверьте права пользователя "
+                "и доступность REST API на портале."
+            ),
+        ),
+        "insufficient_scope": (
+            "insufficient_permissions",
+            "Текущему токену не хватает прав для выполнения операции.",
+        ),
+        "user_access_error": (
+            "user_access_denied",
+            "Пользователь не имеет необходимого доступа к приложению или операции.",
+        ),
+        "NO_AUTH_FOUND": (
+            "authorization_error",
+            "Bitrix24 не принял данные авторизации. Проверьте подключение портала.",
+        ),
+        "INVALID_CREDENTIALS": (
+            "authorization_error",
+            "Bitrix24 отклонил учётные данные. Проверьте авторизацию приложения.",
+        ),
+        "expired_token": (
+            "authorization_error",
+            "Срок действия токена истёк. Проверьте обновление авторизации портала.",
+        ),
+        "QUERY_LIMIT_EXCEEDED": (
+            "rate_limit",
+            "Превышен лимит REST-запросов Bitrix24. Повторите операцию позднее.",
+        ),
+        "BITRIX_REST_V3_EXCEPTION_RATELIMITEXCEPTION": (
+            "rate_limit",
+            "Bitrix24 ограничил частоту запросов. Повторите операцию позднее.",
+        ),
+        "INTERNAL_SERVER_ERROR": (
+            "bitrix_server_error",
+            "Внутренняя ошибка Bitrix24. Повторите операцию позднее.",
+        ),
+        "ERROR_UNEXPECTED_ANSWER": (
+            "bitrix_server_error",
+            (
+                "Bitrix24 вернул неожиданный ответ. Проверьте состояние "
+                "портала и повторите операцию позднее."
+            ),
+        ),
+        "OVERLOAD_LIMIT": (
+            "bitrix_overload",
+            "REST API Bitrix24 временно перегружен. Повторите операцию позднее.",
+        ),
+    }
+
+    return diagnostics.get(
+        error_code,
+        (
+            "unknown_bitrix_error",
+            (
+                "Bitrix24 отклонил запрос. Изучите код ошибки "
+                "и диагностические данные validation в журнале."
+            ),
+        ),
+    )
+
+
 class Bitrix24APIVersion(StrEnum):
     """Supported Bitrix24 REST API versions."""
 
@@ -172,6 +258,13 @@ class Bitrix24RESTClient:
                     "rest_method": exc.method,
                     "error_code": exc.error_code,
                 }
+
+                error_category, error_hint = _classify_bitrix_api_error(
+                    exc.error_code,
+                )
+
+                context["error_category"] = error_category
+                context["error_hint"] = error_hint
 
                 request_params = params or {}
 

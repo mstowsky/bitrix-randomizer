@@ -402,14 +402,8 @@ def test_log_error_preserves_target_field_and_validation_context(
 ) -> None:
     """Target field and validation details must be preserved in error logs."""
     validation = [
-        {
-            "field": "OPPORTUNITY",
-            "message": "Invalid field value",
-        },
-        {
-            "field": "CURRENCY_ID",
-            "message": "Unsupported currency",
-        },
+        {"field": "OPPORTUNITY", "message": "Invalid field value"},
+        {"field": "CURRENCY_ID", "message": "Unsupported currency"},
     ]
 
     service.log_error(
@@ -421,6 +415,11 @@ def test_log_error_preserves_target_field_and_validation_context(
             "deal_id": 456,
             "target_field": "OPPORTUNITY",
             "validation": validation,
+            "error_category": "field_value_validation",
+            "error_hint": (
+                "Bitrix24 отклонил значение или формат поля. "
+                "Проверьте тип и допустимые значения поля."
+            ),
         },
     )
 
@@ -431,4 +430,8 @@ def test_log_error_preserves_target_field_and_validation_context(
         "deal_id": 456,
         "target_field": "OPPORTUNITY",
         "validation": validation,
+        "error_category": "field_value_validation",
+        "error_hint": (
+            "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля."
+        ),
     }

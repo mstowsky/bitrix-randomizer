@@ -10,6 +10,7 @@ from app.integrations.bitrix24.client import (
     Bitrix24APIError,
     Bitrix24APIVersion,
     Bitrix24RESTClient,
+    _classify_bitrix_api_error,
 )
 
 
@@ -247,6 +248,10 @@ async def test_call_logs_crm_update_error_with_field_context(
     assert context == {
         "rest_method": "crm.deal.update",
         "error_code": "BITRIX_REST_V3_EXCEPTION_DTOVALIDATIONEXCEPTION",
+        "error_category": "field_value_validation",
+        "error_hint": (
+            "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля."
+        ),
         "deal_id": 123,
         "target_field": "OPPORTUNITY",
         "validation": validation,
@@ -452,6 +457,11 @@ async def test_call_logs_bitrix_api_error_without_exposing_secrets(
     assert kwargs["context"] == {
         "rest_method": "event.get",
         "error_code": "ACCESS_DENIED",
+        "error_category": "access_denied",
+        "error_hint": (
+            "Bitrix24 отказал в доступе. Проверьте права пользователя "
+            "и доступность REST API на портале."
+        ),
         "http_status": 400,
     }
 
@@ -514,6 +524,11 @@ async def test_call_logs_transport_error_once(
     assert kwargs["context"] == {
         "rest_method": "event.get",
         "error_code": "HTTP_TRANSPORT_ERROR",
+        "error_category": "unknown_bitrix_error",
+        "error_hint": (
+            "Bitrix24 отклонил запрос. Изучите код ошибки "
+            "и диагностические данные validation в журнале."
+        ),
     }
 
     assert "super-secret-token" not in str(kwargs)
@@ -555,3 +570,41 @@ async def test_call_sends_crm_add_deal_field_value_via_rest_v3(
     assert requests[0].read() == (
         b'{"id":123,"fieldName":"UF_CRM_123456","value":"Generated value","auth":"access-token"}'
     )
+
+
+@pytest.mark.parametrize(
+    ("error_code", "expected_category"),
+    [
+        (
+            "BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION",
+            "entity_not_found",
+        ),
+        (
+            "BITRIX_REST_V3_EXCEPTION_UNKNOWNDTOPROPERTYEXCEPTION",
+            "unknown_field",
+        ),
+        (
+            "BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION",
+            "request_validation",
+        ),
+        (
+            "BITRIX_REST_V3_EXCEPTION_DTOVALIDATIONEXCEPTION",
+            "field_value_validation",
+        ),
+        ("ACCESS_DENIED", "access_denied"),
+        ("insufficient_scope", "insufficient_permissions"),
+        ("expired_token", "authorization_error"),
+        ("QUERY_LIMIT_EXCEEDED", "rate_limit"),
+        ("INTERNAL_SERVER_ERROR", "bitrix_server_error"),
+        ("UNRECOGNIZED_ERROR", "unknown_bitrix_error"),
+    ],
+)
+def test_classify_bitrix_api_error(
+    error_code: str,
+    expected_category: str,
+) -> None:
+    """Known Bitrix24 error codes must receive stable diagnostic categories."""
+    category, hint = _classify_bitrix_api_error(error_code)
+
+    assert category == expected_category
+    assert hint
