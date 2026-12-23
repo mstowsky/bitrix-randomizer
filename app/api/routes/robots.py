@@ -265,16 +265,8 @@ async def handle_bitrix24_robot(
             ) from exc
 
         logger.info(
-            "CRM deal fields retrieved: %s",
-            [
-                {
-                    "name": field.get("name"),
-                    "title": field.get("title"),
-                    "type": field.get("type"),
-                    "multiple": field.get("multiple"),
-                }
-                for field in deal_fields
-            ],
+            "CRM deal fields retrieved: count=%s",
+            len(deal_fields),
         )
 
         logger.info(
