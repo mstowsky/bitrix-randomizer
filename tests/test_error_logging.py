@@ -435,3 +435,38 @@ def test_log_error_preserves_target_field_and_validation_context(
             "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля."
         ),
     }
+
+
+def test_log_error_preserves_generator_type_context(
+    service: ErrorLoggingService,
+    logger: Mock,
+) -> None:
+    """Generator and robot result types must be preserved in error logs."""
+    service.log_error(
+        error=ValueError(
+            "Generator type does not match robot type: "
+            "generator_type=text, robot_result_type=number"
+        ),
+        module="robots",
+        operation="validate_generator_type",
+        context={
+            "portal_id": "portal-123",
+            "robot_code": "randomizer_number",
+            "generator_id": "12345678-1234-5678-1234-567812345678",
+            "generator_type": "text",
+            "robot_result_type": "number",
+        },
+    )
+
+    record = get_logged_record(logger)
+
+    assert record["module"] == "robots"
+    assert record["operation"] == "validate_generator_type"
+    assert record["error_type"] == "ValueError"
+    assert record["context"] == {
+        "portal_id": "portal-123",
+        "robot_code": "randomizer_number",
+        "generator_id": "12345678-1234-5678-1234-567812345678",
+        "generator_type": "text",
+        "robot_result_type": "number",
+    }

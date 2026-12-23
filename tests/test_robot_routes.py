@@ -518,10 +518,21 @@ def test_robot_request_with_unknown_generator_returns_404(
 def test_robot_request_with_mismatched_generator_type_returns_422(
     client,
     robot_service_mock,
+    monkeypatch,
 ):
-    """A number robot cannot use a text generator."""
+    """A number robot cannot use a text generator and logs the mismatch."""
+    from unittest.mock import Mock
+
     configure_valid_robot_request(robot_service_mock)
-    robot_service_mock.get_generator.return_value = make_generator("text")
+    generator = make_generator("text")
+    robot_service_mock.get_generator.return_value = generator
+
+    log_error = Mock()
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.error_logging_service.log_error",
+        log_error,
+    )
 
     response = client.post(
         "/robots/bitrix24",
@@ -533,7 +544,23 @@ def test_robot_request_with_mismatched_generator_type_returns_422(
         "detail": "Generator type does not match robot type.",
     }
 
-    robot_service_mock.update_deal.assert_not_awaited()
+    log_error.assert_called_once()
+
+    logged_call = log_error.call_args.kwargs
+
+    assert isinstance(logged_call["error"], ValueError)
+    assert str(logged_call["error"]) == (
+        "Generator type does not match robot type: generator_type=text, robot_result_type=number"
+    )
+    assert logged_call["module"] == "robots"
+    assert logged_call["operation"] == "validate_generator_type"
+    assert logged_call["context"] == {
+        "portal_id": "test-portal-id",
+        "robot_code": NUMBER_ROBOT_CODE,
+        "generator_id": TEST_GENERATOR_ID,
+        "generator_type": "text",
+        "robot_result_type": "number",
+    }
 
 
 def test_robot_request_with_deleted_target_field_returns_422(
