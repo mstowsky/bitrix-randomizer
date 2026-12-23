@@ -48,6 +48,11 @@ async def list_deal_fields(
 
         is_custom = name.startswith("UF_CRM_")
 
+        # Парные служебные поля REST 3.0 не предназначены
+        # для непосредственного выбора в настройках робота.
+        if is_custom and name.endswith("_data"):
+            continue
+
         # Стандартные поля показываем только если они доступны для изменения.
         # Пользовательские поля сохраняем независимо от этого признака.
         if not is_custom and field.get("editable") is not True:

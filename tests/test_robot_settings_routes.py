@@ -68,6 +68,20 @@ def test_list_deal_fields_returns_editable_standard_and_all_custom_fields(
                 "editable": True,
                 "multiple": True,
             },
+            {
+                "name": "UF_CRM_123456_data",
+                "title": "Номер договора",
+                "type": "object",
+                "editable": True,
+                "multiple": False,
+            },
+            {
+                "name": "UF_CRM_654321_data",
+                "title": "Количество",
+                "type": "object",
+                "editable": True,
+                "multiple": True,
+            },
         ],
     )
 
@@ -85,6 +99,10 @@ def test_list_deal_fields_returns_editable_standard_and_all_custom_fields(
 
     # Должны вернуться все редактируемые стандартные и пользовательские поля.
     assert len(fields) == 4
+
+    # Парные служебные поля REST 3.0 не должны попадать в список.
+    assert "UF_CRM_123456_data" not in by_name
+    assert "UF_CRM_654321_data" not in by_name
 
     # Нередактируемое стандартное поле исключено.
     assert "id" not in by_name
