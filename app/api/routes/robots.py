@@ -172,6 +172,23 @@ async def handle_bitrix24_robot(
             )
 
         if generator.type != robot.handler.result_type:
+            error_logging_service.log_error(
+                error=ValueError(
+                    "Generator type does not match robot type: "
+                    f"generator_type={generator.type}, "
+                    f"robot_result_type={robot.handler.result_type}"
+                ),
+                module="robots",
+                operation="validate_generator_type",
+                context={
+                    "portal_id": portal.id,
+                    "robot_code": robot.code,
+                    "generator_id": generator.id,
+                    "generator_type": generator.type,
+                    "robot_result_type": robot.handler.result_type,
+                },
+            )
+
             raise HTTPException(
                 status_code=422,
                 detail="Generator type does not match robot type.",

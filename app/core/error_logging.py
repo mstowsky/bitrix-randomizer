@@ -48,6 +48,8 @@ SAFE_CONTEXT_KEYS = frozenset(
         "event_name",
         "target_field",
         "validation",
+        "generator_type",
+        "robot_result_type",
     }
 )
 
