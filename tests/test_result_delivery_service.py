@@ -20,6 +20,7 @@ TEST_VALUE = 42
 def delivery_context():
     """Provide a delivery service with mocked CRM operations."""
     robot_service = MagicMock()
+    robot_service.add_deal_field_value = AsyncMock(return_value=True)
     robot_service.update_deal = AsyncMock(return_value=True)
     robot_service.get_deal = AsyncMock(
         return_value={
@@ -327,3 +328,148 @@ async def test_deliver_does_not_log_already_logged_api_error(
             )
 
     log_error.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_multiple_field_overwrite_replaces_values_with_single_item(
+    delivery_context,
+):
+    """Multiple-field overwrite sends a one-item list."""
+    delivery, robot_service, portal = delivery_context
+    robot_service.get_deal.return_value = {
+        "id": TEST_DEAL_ID,
+        TEST_FIELD: [TEST_VALUE],
+    }
+
+    await delivery.deliver(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        target_field=TEST_FIELD,
+        value=TEST_VALUE,
+        is_multiple=True,
+        multiple_field_mode="overwrite",
+    )
+
+    robot_service.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={TEST_FIELD: [TEST_VALUE]},
+    )
+    robot_service.add_deal_field_value.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_multiple_field_append_adds_value_and_verifies_membership(
+    delivery_context,
+):
+    """Append uses addfieldvalue and verifies that the value is present."""
+    delivery, robot_service, portal = delivery_context
+    robot_service.get_deal.return_value = {
+        "id": TEST_DEAL_ID,
+        TEST_FIELD: [10, TEST_VALUE, 99],
+    }
+
+    await delivery.deliver(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        target_field=TEST_FIELD,
+        value=TEST_VALUE,
+        is_multiple=True,
+        multiple_field_mode="append",
+    )
+
+    robot_service.add_deal_field_value.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        field_name=TEST_FIELD,
+        value=TEST_VALUE,
+    )
+    robot_service.update_deal.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_append_mode_does_not_change_single_field_behavior(
+    delivery_context,
+):
+    """Append mode is ignored for a single field."""
+    delivery, robot_service, portal = delivery_context
+
+    await delivery.deliver(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        target_field=TEST_FIELD,
+        value=TEST_VALUE,
+        is_multiple=False,
+        multiple_field_mode="append",
+    )
+
+    robot_service.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={TEST_FIELD: TEST_VALUE},
+    )
+    robot_service.add_deal_field_value.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_append_mode_rejects_missing_saved_value(
+    delivery_context,
+):
+    """Append is unsuccessful when the generated value is absent after saving."""
+    delivery, robot_service, portal = delivery_context
+    robot_service.get_deal.return_value = {
+        "id": TEST_DEAL_ID,
+        TEST_FIELD: [10, 99],
+    }
+
+    with pytest.raises(
+        ResultVerificationError,
+        match="verification failed",
+    ):
+        await delivery.deliver(
+            portal=portal,
+            deal_id=TEST_DEAL_ID,
+            target_field=TEST_FIELD,
+            value=TEST_VALUE,
+            is_multiple=True,
+            multiple_field_mode="append",
+        )
+
+
+@pytest.mark.asyncio
+async def test_append_mode_logs_bitrix_api_error(
+    delivery_context,
+):
+    """An addfieldvalue REST error is logged with safe diagnostic context."""
+    delivery, robot_service, portal = delivery_context
+    api_error = Bitrix24APIError(
+        method="crm.deal.addfieldvalue",
+        error_code="CRM_FIELD_NOT_MULTIPLE",
+        description="Field is not multiple",
+        status_code=400,
+    )
+    robot_service.add_deal_field_value.side_effect = api_error
+
+    with patch("app.services.result_delivery_service.error_logging_service.log_error") as log_error:
+        with pytest.raises(ResultUpdateError, match="Failed to append"):
+            await delivery.deliver(
+                portal=portal,
+                deal_id=TEST_DEAL_ID,
+                target_field=TEST_FIELD,
+                value=TEST_VALUE,
+                is_multiple=True,
+                multiple_field_mode="append",
+            )
+
+    log_error.assert_called_once()
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is api_error
+    assert kwargs["operation"] == "add_deal_field_value"
+    assert kwargs["context"] == {
+        "portal_id": str(portal.id),
+        "deal_id": TEST_DEAL_ID,
+        "rest_method": "crm.deal.addfieldvalue",
+        "http_status": 400,
+        "error_code": "CRM_FIELD_NOT_MULTIPLE",
+    }

@@ -252,6 +252,26 @@ async def handle_bitrix24_robot(
             list(deal.keys()),
         )
 
+        multiple_field_mode = robot_request.properties.get(
+            "multiple_field_mode",
+            "overwrite",
+        )
+
+        if multiple_field_mode not in {"overwrite", "append"}:
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid multiple field mode.",
+            )
+
+        target_field_metadata = next(
+            (field for field in custom_fields if field.get("name") == target_field),
+            None,
+        )
+
+        is_multiple = (
+            target_field_metadata is not None and target_field_metadata.get("multiple") is True
+        )
+
     except InvalidRobotContext as exc:
         raise HTTPException(
             status_code=422,
@@ -352,6 +372,8 @@ async def handle_bitrix24_robot(
             deal_id=deal_id,
             target_field=target_field,
             value=generated_value,
+            multiple_field_mode=multiple_field_mode,
+            is_multiple=is_multiple,
         )
     except Exception as exc:
         field_delivery_error = exc

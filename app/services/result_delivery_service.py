@@ -64,38 +64,75 @@ class DealFieldResultDelivery:
         deal_id: int,
         target_field: str,
         value: int | str,
+        multiple_field_mode: str = "overwrite",
+        is_multiple: bool = False,
     ) -> None:
-        """Update a deal field and verify the saved value."""
-        try:
-            updated = await self.robot_service.update_deal(
-                portal=portal,
-                deal_id=deal_id,
-                fields={
-                    target_field: value,
-                },
-            )
-        except Bitrix24APIError as exc:
-            if not exc.logged:
-                self._log_error(
-                    error=exc,
+        """Deliver a generated value and verify the saved CRM field."""
+        # Append is supported only for multiple custom deal fields.
+        append_value = (
+            is_multiple and target_field.startswith("UF_CRM_") and multiple_field_mode == "append"
+        )
+
+        # Multiple-field overwrite must replace the entire value collection.
+        update_value: int | str | list[int | str] = [value] if is_multiple else value
+
+        if append_value:
+            try:
+                updated = await self.robot_service.add_deal_field_value(
                     portal=portal,
                     deal_id=deal_id,
-                    operation="update_deal",
-                    rest_method=exc.method,
-                    http_status=exc.status_code,
-                    error_code=exc.error_code,
+                    field_name=target_field,
+                    value=value,
                 )
-                exc.logged = True
+            except Bitrix24APIError as exc:
+                if not exc.logged:
+                    self._log_error(
+                        error=exc,
+                        portal=portal,
+                        deal_id=deal_id,
+                        operation="add_deal_field_value",
+                        rest_method=exc.method,
+                        http_status=exc.status_code,
+                        error_code=exc.error_code,
+                    )
+                    exc.logged = True
 
-            raise ResultUpdateError("Failed to update CRM deal.") from exc
+                raise ResultUpdateError("Failed to append value to CRM deal field.") from exc
+
+            operation = "add_deal_field_value"
+        else:
+            try:
+                updated = await self.robot_service.update_deal(
+                    portal=portal,
+                    deal_id=deal_id,
+                    fields={
+                        target_field: update_value,
+                    },
+                )
+            except Bitrix24APIError as exc:
+                if not exc.logged:
+                    self._log_error(
+                        error=exc,
+                        portal=portal,
+                        deal_id=deal_id,
+                        operation="update_deal",
+                        rest_method=exc.method,
+                        http_status=exc.status_code,
+                        error_code=exc.error_code,
+                    )
+                    exc.logged = True
+
+                raise ResultUpdateError("Failed to update CRM deal.") from exc
+
+            operation = "update_deal"
 
         if not updated:
-            error = ResultUpdateError("Bitrix24 did not confirm CRM deal update.")
+            error = ResultUpdateError("Bitrix24 did not confirm CRM deal field update.")
             self._log_error(
                 error=error,
                 portal=portal,
                 deal_id=deal_id,
-                operation="update_deal",
+                operation=operation,
             )
             raise error
 
@@ -118,12 +155,19 @@ class DealFieldResultDelivery:
                 )
                 exc.logged = True
 
-            raise ResultVerificationError("Failed to verify CRM deal update.") from exc
+            raise ResultVerificationError("Failed to verify CRM deal field update.") from exc
 
         actual_value = updated_deal.get(target_field)
 
-        if actual_value != value:
-            error = ResultVerificationError("CRM deal update verification failed.")
+        if append_value:
+            is_verified = isinstance(actual_value, list) and value in actual_value
+        elif is_multiple:
+            is_verified = actual_value == [value]
+        else:
+            is_verified = actual_value == value
+
+        if not is_verified:
+            error = ResultVerificationError("CRM deal field update verification failed.")
             self._log_error(
                 error=error,
                 portal=portal,

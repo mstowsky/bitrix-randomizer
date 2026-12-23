@@ -63,6 +63,7 @@ def make_robot_payload(
     *,
     generator_id: str | None = None,
     target_field: str | None = None,
+    multiple_field_mode: str = "overwrite",
 ) -> dict[str, str]:
     """Build a valid Bitrix24 CRM robot payload."""
     if generator_id is None:
@@ -83,6 +84,7 @@ def make_robot_payload(
         "event_token": "test-event-token",
         "properties[generator_id]": generator_id,
         "properties[target_field]": target_field,
+        "properties[multiple_field_mode]": multiple_field_mode,
         "use_subscription": "N",
         "timeout_duration": "0",
         "ts": "1790295294",
@@ -165,18 +167,21 @@ def configure_valid_robot_request(
                 "name": TEST_NUMBER_FIELD,
                 "userTypeId": "integer",
                 "editFormLabel": "Целое число",
+                "multiple": False,
             },
             {
                 "id": 234,
                 "name": TEST_TEXT_FIELD,
                 "userTypeId": "string",
                 "editFormLabel": "Строка",
+                "multiple": False,
             },
         ],
     )
 
     robot_service_mock.update_deal = AsyncMock(return_value=True)
     robot_service_mock.send_event = AsyncMock(return_value=True)
+    robot_service_mock.add_deal_field_value = AsyncMock(return_value=True)
 
     return portal
 
@@ -915,3 +920,51 @@ def test_robot_request_with_deleted_generator_notifies_business_process(
     )
 
     robot_service_mock.update_deal.assert_not_awaited()
+
+
+def test_robot_request_appends_value_to_multiple_custom_field(
+    client,
+    robot_service_mock,
+):
+    """Append mode uses addfieldvalue for a multiple custom field."""
+    portal = configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.list_deal_custom_fields.return_value[0]["multiple"] = True
+
+    robot_service_mock.get_deal.side_effect = [
+        {
+            "id": TEST_DEAL_ID,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+        {
+            "id": TEST_DEAL_ID,
+            TEST_NUMBER_FIELD: [10, TEST_GENERATED_NUMBER],
+        },
+    ]
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(
+            code=NUMBER_ROBOT_CODE,
+            multiple_field_mode="append",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    robot_service_mock.add_deal_field_value.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        field_name=TEST_NUMBER_FIELD,
+        value=TEST_GENERATED_NUMBER,
+    )
+
+    robot_service_mock.update_deal.assert_not_awaited()
+
+    robot_service_mock.get_deal.assert_awaited_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        select=["id", TEST_NUMBER_FIELD],
+    )
