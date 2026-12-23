@@ -194,6 +194,7 @@ async def test_deliver_logs_bitrix_update_error(
         "rest_method": "crm.deal.update",
         "http_status": 403,
         "error_code": "ACCESS_DENIED",
+        "target_field": TEST_FIELD,
     }
 
 
@@ -224,6 +225,7 @@ async def test_deliver_logs_unconfirmed_update(
     assert kwargs["context"] == {
         "portal_id": str(portal.id),
         "deal_id": TEST_DEAL_ID,
+        "target_field": TEST_FIELD,
     }
 
 
@@ -259,9 +261,13 @@ async def test_deliver_logs_bitrix_verification_error(
     assert kwargs["error"] is api_error
     assert kwargs["module"] == "result_delivery"
     assert kwargs["operation"] == "verify_deal"
-    assert kwargs["context"]["rest_method"] == "crm.deal.get"
-    assert kwargs["context"]["http_status"] == 403
-    assert kwargs["context"]["error_code"] == "ACCESS_DENIED"
+
+    assert kwargs["context"] == {
+        "rest_method": "crm.deal.get",
+        "http_status": 403,
+        "error_code": "ACCESS_DENIED",
+        "target_field": TEST_FIELD,
+    }
 
 
 @pytest.mark.asyncio
@@ -296,6 +302,7 @@ async def test_deliver_logs_value_verification_mismatch(
     assert kwargs["context"] == {
         "portal_id": str(portal.id),
         "deal_id": TEST_DEAL_ID,
+        "target_field": TEST_FIELD,
     }
 
     assert str(TEST_VALUE) not in str(kwargs["context"])
@@ -472,4 +479,5 @@ async def test_append_mode_logs_bitrix_api_error(
         "rest_method": "crm.deal.addfieldvalue",
         "http_status": 400,
         "error_code": "CRM_FIELD_NOT_MULTIPLE",
+        "target_field": TEST_FIELD,
     }
