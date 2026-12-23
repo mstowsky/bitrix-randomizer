@@ -127,6 +127,17 @@ async def handle_bitrix24_robot(
                 "Откройте настройки робота и выберите другой генератор."
             )
 
+            error_logging_service.log_error(
+                error=LookupError("Configured generator was deleted or is no longer available."),
+                module="robots",
+                operation="validate_generator_exists",
+                context={
+                    "portal_id": portal.id,
+                    "robot_code": robot.code,
+                    "generator_id": generator_id,
+                },
+            )
+
             try:
                 event_accepted = await service.send_event(
                     portal=portal,
@@ -143,12 +154,11 @@ async def handle_bitrix24_robot(
                         context={
                             "portal_id": portal.id,
                             "robot_code": robot.code,
+                            "generator_id": generator_id,
                         },
                     )
 
             except Exception as exc:
-                event_delivery_error = exc
-
                 if not isinstance(exc, Bitrix24APIError) or not exc.logged:
                     error_logging_service.log_error(
                         error=exc,
@@ -157,6 +167,7 @@ async def handle_bitrix24_robot(
                         context={
                             "portal_id": portal.id,
                             "robot_code": robot.code,
+                            "generator_id": generator_id,
                         },
                     )
 

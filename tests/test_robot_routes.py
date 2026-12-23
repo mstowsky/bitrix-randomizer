@@ -965,10 +965,18 @@ def test_robot_returns_success_when_both_delivery_channels_succeed(
 def test_robot_request_with_deleted_generator_notifies_business_process(
     client,
     robot_service_mock,
+    monkeypatch,
 ):
-    """A deleted generator completes the subscription with an error message."""
-    configure_valid_robot_request(robot_service_mock)
+    """A deleted generator is logged and the business process is notified."""
+    portal = configure_valid_robot_request(robot_service_mock)
     robot_service_mock.get_generator.return_value = None
+
+    log_error = Mock()
+
+    monkeypatch.setattr(
+        "app.api.routes.robots.error_logging_service.log_error",
+        log_error,
+    )
 
     response = client.post(
         "/robots/bitrix24",
@@ -983,8 +991,24 @@ def test_robot_request_with_deleted_generator_notifies_business_process(
         ),
     }
 
+    log_error.assert_called_once()
+
+    logged_call = log_error.call_args.kwargs
+
+    assert isinstance(logged_call["error"], LookupError)
+    assert str(logged_call["error"]) == (
+        "Configured generator was deleted or is no longer available."
+    )
+    assert logged_call["module"] == "robots"
+    assert logged_call["operation"] == "validate_generator_exists"
+    assert logged_call["context"] == {
+        "portal_id": portal.id,
+        "robot_code": NUMBER_ROBOT_CODE,
+        "generator_id": TEST_GENERATOR_ID,
+    }
+
     robot_service_mock.send_event.assert_awaited_once_with(
-        portal=robot_service_mock.validate_request.return_value,
+        portal=portal,
         event_token="test-event-token",
         return_values={},
         log_message=(
@@ -993,6 +1017,8 @@ def test_robot_request_with_deleted_generator_notifies_business_process(
         ),
     )
 
+    robot_service_mock.get_deal.assert_not_awaited()
+    robot_service_mock.list_deal_fields.assert_not_awaited()
     robot_service_mock.update_deal.assert_not_awaited()
 
 
