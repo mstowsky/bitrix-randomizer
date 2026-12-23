@@ -190,154 +190,36 @@ async def test_update_deal_rejects_invalid_result(
 
 
 @pytest.mark.asyncio
-async def test_list_deal_custom_fields_success(
-    crm_client: Bitrix24CRMClient,
-) -> None:
-    """A successful REST 3.0 response returns normalized custom fields."""
-    fields = [
-        {
-            "id": 101,
-            "name": "UF_CRM_1234567890",
-            "userTypeId": "integer",
-            "editFormLabel": "Целое число",
-            "isMultiple": False,
-        },
-        {
-            "id": 102,
-            "name": "UF_CRM_1234567891",
-            "userTypeId": "string",
-            "editFormLabel": "Строка",
-            "isMultiple": True,
-        },
-    ]
-
-    crm_client.rest_client.call = AsyncMock(
-        return_value={
-            "result": {
-                "items": fields,
-            },
-        },
-    )
-
-    result = await crm_client.list_deal_custom_fields(
-        client_endpoint="https://example.bitrix24.com/rest/",
-        access_token="access-token",
-    )
-
-    assert result == [
-        {
-            "name": "UF_CRM_1234567890",
-            "userTypeId": "integer",
-            "editFormLabel": "Целое число",
-            "multiple": False,
-        },
-        {
-            "name": "UF_CRM_1234567891",
-            "userTypeId": "string",
-            "editFormLabel": "Строка",
-            "multiple": True,
-        },
-    ]
-
-    crm_client.rest_client.call.assert_awaited_once_with(
-        client_endpoint="https://example.bitrix24.com/rest/",
-        access_token="access-token",
-        method="crm.deal.field.custom.list",
-        params={
-            "select": [
-                "id",
-                "name",
-                "userTypeId",
-                "editFormLabel",
-                "isMultiple",
-            ],
-            "order": {
-                "name": "asc",
-            },
-        },
-    )
-
-
-@pytest.mark.asyncio
-async def test_list_deal_custom_fields_rejects_invalid_result(
-    crm_client: Bitrix24CRMClient,
-) -> None:
-    """A response without a result object is rejected."""
-    crm_client.rest_client.call = AsyncMock(
-        return_value={"result": []},
-    )
-
-    with pytest.raises(ValueError, match="Invalid result"):
-        await crm_client.list_deal_custom_fields(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-        )
-
-
-@pytest.mark.asyncio
-async def test_list_deal_custom_fields_rejects_invalid_items(
-    crm_client: Bitrix24CRMClient,
-) -> None:
-    """A response without a valid result list is rejected."""
-    crm_client.rest_client.call = AsyncMock(
-        return_value={"result": {"items": "invalid"}},
-    )
-
-    with pytest.raises(ValueError, match="Invalid items"):
-        await crm_client.list_deal_custom_fields(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-        )
-
-
-@pytest.mark.asyncio
-async def test_list_deal_custom_fields_rejects_invalid_field_item(
-    crm_client: Bitrix24CRMClient,
-) -> None:
-    """A custom field item must be an object."""
-    crm_client.rest_client.call = AsyncMock(
-        return_value={
-            "result": {
-                "items": [None],
-            },
-        },
-    )
-
-    with pytest.raises(ValueError, match="Invalid custom deal field"):
-        await crm_client.list_deal_custom_fields(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-        )
-
-
-@pytest.mark.asyncio
 async def test_list_deal_fields_success(
     crm_client: Bitrix24CRMClient,
 ) -> None:
     """A successful REST 2.0 response returns normalized deal fields."""
-    fields = {
-        "TITLE": {
+    fields = [
+        {
+            "name": "title",
             "type": "string",
             "title": "Название",
-            "isReadOnly": False,
-            "isMultiple": False,
+            "editable": True,
+            "multiple": False,
         },
-        "OPPORTUNITY": {
-            "type": "double",
-            "title": "Сумма",
-            "isReadOnly": False,
-            "isMultiple": False,
+        {
+            "name": "UF_CRM_123456",
+            "type": "string",
+            "title": "Номер договора",
+            "editable": True,
+            "multiple": True,
         },
-        "ID": {
-            "type": "integer",
+        {
+            "name": "id",
+            "type": "int",
             "title": "ID",
-            "isReadOnly": True,
-            "isMultiple": False,
+            "editable": False,
+            "multiple": False,
         },
-    }
+    ]
 
     crm_client.rest_client.call = AsyncMock(
-        return_value={"result": fields},
+        return_value={"result": {"items": fields}},
     )
 
     result = await crm_client.list_deal_fields(
@@ -345,34 +227,21 @@ async def test_list_deal_fields_success(
         access_token="access-token",
     )
 
-    assert result == [
-        {
-            "name": "TITLE",
-            "title": "Название",
-            "type": "string",
-            "editable": True,
-            "multiple": False,
-        },
-        {
-            "name": "OPPORTUNITY",
-            "title": "Сумма",
-            "type": "double",
-            "editable": True,
-            "multiple": False,
-        },
-        {
-            "name": "ID",
-            "title": "ID",
-            "type": "integer",
-            "editable": False,
-            "multiple": False,
-        },
-    ]
+    assert result == fields
 
     crm_client.rest_client.call.assert_awaited_once_with(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
-        method="crm.deal.fields",
+        method="crm.deal.field.list",
+        params={
+            "select": [
+                "name",
+                "type",
+                "title",
+                "multiple",
+                "editable",
+            ],
+        },
     )
 
 
@@ -411,34 +280,6 @@ async def test_list_deal_fields_rejects_invalid_field_metadata(
 
     with pytest.raises(ValueError, match="Invalid deal field metadata"):
         await crm_client.list_deal_fields(
-            client_endpoint="https://example.bitrix24.com/rest/",
-            access_token="access-token",
-        )
-
-
-@pytest.mark.asyncio
-async def test_list_deal_custom_fields_rejects_invalid_field(
-    crm_client: Bitrix24CRMClient,
-) -> None:
-    """A custom field item that is not an object is rejected."""
-    crm_client.rest_client.call = AsyncMock(
-        return_value={
-            "result": {
-                "items": [
-                    {
-                        "name": "UF_CRM_123456",
-                        "userTypeId": "string",
-                        "editFormLabel": "Тестовое поле",
-                        "isMultiple": False,
-                    },
-                    None,
-                ],
-            },
-        },
-    )
-
-    with pytest.raises(ValueError, match="Invalid custom deal field"):
-        await crm_client.list_deal_custom_fields(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",
         )

@@ -331,11 +331,11 @@ def test_resolve_version_defaults_to_rest_v2(
     assert rest_client._resolve_version("unknown.method") == Bitrix24APIVersion.V2
 
 
-def test_resolve_version_for_crm_custom_fields(
+def test_resolve_version_for_crm_deal_field_list(
     rest_client: Bitrix24RESTClient,
 ) -> None:
-    """CRM custom field methods use REST API 3.0."""
-    assert rest_client._resolve_version("crm.deal.field.custom.list") == Bitrix24APIVersion.V3
+    """The CRM deal field list method uses REST API 3.0."""
+    assert rest_client._resolve_version("crm.deal.field.list") == Bitrix24APIVersion.V3
 
 
 @pytest.mark.asyncio

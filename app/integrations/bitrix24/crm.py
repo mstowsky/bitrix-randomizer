@@ -51,78 +51,37 @@ class Bitrix24CRMClient:
         client_endpoint: str,
         access_token: str,
     ) -> list[dict[str, object]]:
-        """Retrieve standard deal fields using REST API 2.0."""
+        """Retrieve standard and custom deal fields using REST API 3.0."""
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
-            method="crm.deal.fields",
-        )
-
-        result = response_data.get("result")
-
-        if not isinstance(result, dict):
-            raise ValueError("Invalid result from Bitrix24 crm.deal.fields.")
-
-        fields: list[dict[str, object]] = []
-
-        for name, metadata in result.items():
-            if not isinstance(name, str) or not name:
-                continue
-
-            if not isinstance(metadata, dict):
-                raise ValueError("Invalid deal field metadata from Bitrix24.")
-
-            fields.append(
-                {
-                    "name": name,
-                    "title": metadata.get("title"),
-                    "type": metadata.get("type"),
-                    "editable": metadata.get("isReadOnly") is False,
-                    "multiple": metadata.get("isMultiple", False),
-                }
-            )
-
-        return fields
-
-    async def list_deal_custom_fields(
-        self,
-        client_endpoint: str,
-        access_token: str,
-    ) -> list[dict[str, object]]:
-        """Retrieve custom deal fields using REST API 3.0."""
-        response_data = await self.rest_client.call(
-            client_endpoint=client_endpoint,
-            access_token=access_token,
-            method="crm.deal.field.custom.list",
+            method="crm.deal.field.list",
             params={
                 "select": [
-                    "id",
                     "name",
-                    "userTypeId",
-                    "editFormLabel",
-                    "isMultiple",
+                    "type",
+                    "title",
+                    "multiple",
+                    "editable",
                 ],
-                "order": {
-                    "name": "asc",
-                },
             },
         )
 
         result = response_data.get("result")
 
         if not isinstance(result, dict):
-            raise ValueError("Invalid result from Bitrix24 crm.deal.field.custom.list.")
+            raise ValueError("Invalid result from Bitrix24 crm.deal.field.list.")
 
         items = result.get("items")
 
         if not isinstance(items, list):
-            raise ValueError("Invalid items from Bitrix24 crm.deal.field.custom.list.")
+            raise ValueError("Invalid items from Bitrix24 crm.deal.field.list.")
 
         fields: list[dict[str, object]] = []
 
         for field in items:
             if not isinstance(field, dict):
-                raise ValueError("Invalid custom deal field from Bitrix24.")
+                raise ValueError("Invalid deal field metadata from Bitrix24.")
 
             name = field.get("name")
 
@@ -132,9 +91,10 @@ class Bitrix24CRMClient:
             fields.append(
                 {
                     "name": name,
-                    "userTypeId": field.get("userTypeId"),
-                    "editFormLabel": field.get("editFormLabel"),
-                    "multiple": field.get("isMultiple", False),
+                    "title": field.get("title"),
+                    "type": field.get("type"),
+                    "editable": field.get("editable") is True,
+                    "multiple": field.get("multiple") is True,
                 }
             )
 

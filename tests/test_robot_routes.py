@@ -160,20 +160,20 @@ def configure_valid_robot_request(
         ],
     )
 
-    robot_service_mock.list_deal_custom_fields = AsyncMock(
+    robot_service_mock.list_deal_fields = AsyncMock(
         return_value=[
             {
-                "id": 232,
                 "name": TEST_NUMBER_FIELD,
-                "userTypeId": "integer",
-                "editFormLabel": "Целое число",
+                "title": "Целое число",
+                "type": "int",
+                "editable": True,
                 "multiple": False,
             },
             {
-                "id": 234,
                 "name": TEST_TEXT_FIELD,
-                "userTypeId": "string",
-                "editFormLabel": "Строка",
+                "title": "Строка",
+                "type": "string",
+                "editable": True,
                 "multiple": False,
             },
         ],
@@ -930,7 +930,7 @@ def test_robot_request_appends_value_to_multiple_custom_field(
     """Append mode uses addfieldvalue for a multiple custom field."""
     portal = configure_valid_robot_request(robot_service_mock)
 
-    robot_service_mock.list_deal_custom_fields.return_value[0]["multiple"] = True
+    robot_service_mock.list_deal_fields.return_value[0]["multiple"] = True
 
     robot_service_mock.get_deal.side_effect = [
         {
@@ -978,7 +978,7 @@ def test_robot_request_overwrites_multiple_custom_field(
     """Overwrite mode replaces multiple field values with one generated value."""
     portal = configure_valid_robot_request(robot_service_mock)
 
-    robot_service_mock.list_deal_custom_fields.return_value[0]["multiple"] = True
+    robot_service_mock.list_deal_fields.return_value[0]["multiple"] = True
 
     robot_service_mock.get_deal.side_effect = [
         {

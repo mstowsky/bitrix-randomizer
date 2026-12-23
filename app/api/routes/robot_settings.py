@@ -31,8 +31,7 @@ async def list_deal_fields(
     service = Bitrix24RobotService(db)
 
     try:
-        standard_fields = await service.list_deal_fields(portal)
-        custom_fields = await service.list_deal_custom_fields(portal)
+        deal_fields = await service.list_deal_fields(portal)
     except Bitrix24APIError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -41,37 +40,24 @@ async def list_deal_fields(
 
     fields_by_name: dict[str, DealFieldOption] = {}
 
-    # Include only editable standard fields.
-    for field in standard_fields:
-        if field.get("editable") is not True:
-            continue
-
+    for field in deal_fields:
         name = field.get("name")
 
         if not isinstance(name, str) or not name:
+            continue
+
+        is_custom = name.startswith("UF_CRM_")
+
+        # Стандартные поля показываем только если они доступны для изменения.
+        # Пользовательские поля сохраняем независимо от этого признака.
+        if not is_custom and field.get("editable") is not True:
             continue
 
         fields_by_name[name] = DealFieldOption(
             name=name,
             label=str(field.get("title") or name),
             type=field.get("type") if isinstance(field.get("type"), str) else None,
-            is_custom=False,
-        )
-
-    # Include all custom fields.
-    # Custom field information takes precedence over standard field information.
-    # Dictionary keys prevent duplicate fields with the same system name.
-    for field in custom_fields:
-        name = field.get("name")
-
-        if not isinstance(name, str) or not name:
-            continue
-
-        fields_by_name[name] = DealFieldOption(
-            name=name,
-            label=str(field.get("editFormLabel") or name),
-            type=(field.get("userTypeId") if isinstance(field.get("userTypeId"), str) else None),
-            is_custom=True,
+            is_custom=is_custom,
         )
 
     return sorted(
