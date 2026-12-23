@@ -165,6 +165,12 @@ async def test_call_detects_rest_v3_error(
                 "error": {
                     "code": "VALIDATION_ERROR",
                     "message": "Invalid field value",
+                    "validation": [
+                        {
+                            "field": "opportunity",
+                            "message": "Invalid field value",
+                        }
+                    ],
                 }
             },
         ),
@@ -180,6 +186,12 @@ async def test_call_detects_rest_v3_error(
     assert exc_info.value.error_code == "VALIDATION_ERROR"
     assert exc_info.value.description == "Invalid field value"
     assert exc_info.value.status_code == 400
+    assert exc_info.value.validation == [
+        {
+            "field": "opportunity",
+            "message": "Invalid field value",
+        }
+    ]
 
 
 @pytest.mark.asyncio

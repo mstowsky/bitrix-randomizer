@@ -44,6 +44,8 @@ SAFE_CONTEXT_KEYS = frozenset(
         "http_status",
         "error_code",
         "event_name",
+        "target_field",
+        "validation",
     }
 )
 

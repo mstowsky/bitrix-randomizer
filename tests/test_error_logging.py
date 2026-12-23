@@ -394,3 +394,41 @@ def test_log_error_preserves_uuid_context_identifiers(
         "generator_id": str(identifier),
         "deal_id": 123,
     }
+
+
+def test_log_error_preserves_target_field_and_validation_context(
+    service: ErrorLoggingService,
+    logger: Mock,
+) -> None:
+    """Target field and validation details must be preserved in error logs."""
+    validation = [
+        {
+            "field": "OPPORTUNITY",
+            "message": "Invalid field value",
+        },
+        {
+            "field": "CURRENCY_ID",
+            "message": "Unsupported currency",
+        },
+    ]
+
+    service.log_error(
+        error=RuntimeError("CRM field update failed"),
+        module="result_delivery",
+        operation="update_deal",
+        context={
+            "portal_id": "portal-123",
+            "deal_id": 456,
+            "target_field": "OPPORTUNITY",
+            "validation": validation,
+        },
+    )
+
+    record = get_logged_record(logger)
+
+    assert record["context"] == {
+        "portal_id": "portal-123",
+        "deal_id": 456,
+        "target_field": "OPPORTUNITY",
+        "validation": validation,
+    }

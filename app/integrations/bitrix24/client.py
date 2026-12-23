@@ -24,12 +24,14 @@ class Bitrix24APIError(Exception):
         error_code: str,
         description: str,
         status_code: int | None = None,
+        validation: list[dict[str, str]] | None = None,
     ) -> None:
         self.method = method
         self.error_code = error_code
         self.description = description
         self.status_code = status_code
         self.logged = False
+        self.validation = validation or []
 
         message = f"Bitrix24 API error in {method}: {error_code}"
         if description:
@@ -112,9 +114,28 @@ class Bitrix24RESTClient:
         if not error:
             return
 
+        validation: list[dict[str, str]] = []
+
         if isinstance(error, dict):
             error_code = str(error.get("code", "BITRIX_API_ERROR"))
             description = str(error.get("message", ""))
+            validation_data = error.get("validation")
+
+            if isinstance(validation_data, list):
+                for item in validation_data:
+                    if not isinstance(item, dict):
+                        continue
+
+                    field = item.get("field")
+                    message = item.get("message")
+
+                    if isinstance(field, str) and isinstance(message, str):
+                        validation.append(
+                            {
+                                "field": field,
+                                "message": message,
+                            }
+                        )
         else:
             error_code = str(error)
             description = str(response_data.get("error_description", ""))
@@ -124,6 +145,7 @@ class Bitrix24RESTClient:
             error_code=error_code,
             description=description,
             status_code=status_code,
+            validation=validation,
         )
 
     async def call(
@@ -150,6 +172,9 @@ class Bitrix24RESTClient:
                     "rest_method": exc.method,
                     "error_code": exc.error_code,
                 }
+
+                if exc.validation:
+                    context["validation"] = exc.validation
 
                 if exc.status_code is not None:
                     context["http_status"] = exc.status_code
