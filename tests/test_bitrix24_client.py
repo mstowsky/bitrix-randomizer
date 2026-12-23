@@ -445,3 +445,41 @@ async def test_call_logs_transport_error_once(
     }
 
     assert "super-secret-token" not in str(kwargs)
+
+
+def test_resolve_version_for_crm_add_deal_field_value(
+    rest_client: Bitrix24RESTClient,
+) -> None:
+    """The CRM add field value method uses REST API 3.0."""
+    assert rest_client._resolve_version("crm.deal.addfieldvalue") == Bitrix24APIVersion.V3
+
+
+@pytest.mark.asyncio
+async def test_call_sends_crm_add_deal_field_value_via_rest_v3(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """Send the CRM add field value request to the REST 3.0 endpoint."""
+    requests = mock_http_response(
+        monkeypatch,
+        httpx.Response(200, json={"result": {"result": True}}),
+    )
+
+    result = await rest_client.call(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="crm.deal.addfieldvalue",
+        params={
+            "id": 123,
+            "fieldName": "UF_CRM_123456",
+            "value": "Generated value",
+        },
+    )
+
+    assert result == {"result": {"result": True}}
+    assert len(requests) == 1
+    assert str(requests[0].url) == ("https://example.bitrix24.com/rest/api/crm.deal.addfieldvalue")
+    assert requests[0].method == "POST"
+    assert requests[0].read() == (
+        b'{"id":123,"fieldName":"UF_CRM_123456","value":"Generated value","auth":"access-token"}'
+    )

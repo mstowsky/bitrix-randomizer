@@ -442,3 +442,101 @@ async def test_list_deal_custom_fields_rejects_invalid_field(
             client_endpoint="https://example.bitrix24.com/rest/",
             access_token="access-token",
         )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_success(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """A successfully appended deal field value returns True."""
+    crm_client.rest_client.call = AsyncMock(
+        return_value={"result": {"result": True}},
+    )
+
+    result = await crm_client.add_deal_field_value(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        deal_id=123,
+        field_name="UF_CRM_123456",
+        value="Generated value",
+    )
+
+    assert result is True
+    crm_client.rest_client.call.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="access-token",
+        method="crm.deal.addfieldvalue",
+        params={
+            "id": 123,
+            "fieldName": "UF_CRM_123456",
+            "value": "Generated value",
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_rejects_invalid_id(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """A non-positive deal ID is rejected."""
+    with pytest.raises(ValueError, match="Deal ID"):
+        await crm_client.add_deal_field_value(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            deal_id=0,
+            field_name="UF_CRM_123456",
+            value="Generated value",
+        )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_rejects_empty_field_name(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """An empty field name is rejected."""
+    with pytest.raises(ValueError, match="field name"):
+        await crm_client.add_deal_field_value(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            deal_id=123,
+            field_name="   ",
+            value="Generated value",
+        )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_rejects_invalid_result(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """A response without a result object is rejected."""
+    crm_client.rest_client.call = AsyncMock(
+        return_value={"result": True},
+    )
+
+    with pytest.raises(ValueError, match="Invalid result"):
+        await crm_client.add_deal_field_value(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            deal_id=123,
+            field_name="UF_CRM_123456",
+            value="Generated value",
+        )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_rejects_invalid_status(
+    crm_client: Bitrix24CRMClient,
+) -> None:
+    """A non-boolean add result is rejected."""
+    crm_client.rest_client.call = AsyncMock(
+        return_value={"result": {"item": {"id": 123}}},
+    )
+
+    with pytest.raises(ValueError, match="Invalid add status"):
+        await crm_client.add_deal_field_value(
+            client_endpoint="https://example.bitrix24.com/rest/",
+            access_token="access-token",
+            deal_id=123,
+            field_name="UF_CRM_123456",
+            value="Generated value",
+        )

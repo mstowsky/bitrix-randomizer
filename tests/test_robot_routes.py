@@ -969,3 +969,71 @@ def test_robot_request_appends_value_to_multiple_custom_field(
         deal_id=TEST_DEAL_ID,
         select=["id", TEST_NUMBER_FIELD],
     )
+
+
+def test_robot_request_overwrites_multiple_custom_field(
+    client,
+    robot_service_mock,
+):
+    """Overwrite mode replaces multiple field values with one generated value."""
+    portal = configure_valid_robot_request(robot_service_mock)
+
+    robot_service_mock.list_deal_custom_fields.return_value[0]["multiple"] = True
+
+    robot_service_mock.get_deal.side_effect = [
+        {
+            "id": TEST_DEAL_ID,
+            "title": "Test deal",
+            "stageId": "NEW",
+        },
+        {
+            "id": TEST_DEAL_ID,
+            TEST_NUMBER_FIELD: [TEST_GENERATED_NUMBER],
+        },
+    ]
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(
+            code=NUMBER_ROBOT_CODE,
+            multiple_field_mode="overwrite",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={TEST_NUMBER_FIELD: [TEST_GENERATED_NUMBER]},
+    )
+
+    robot_service_mock.add_deal_field_value.assert_not_awaited()
+
+
+def test_robot_request_append_mode_keeps_single_custom_field_overwrite(
+    client,
+    robot_service_mock,
+):
+    """Append mode does not change the behavior of single custom fields."""
+    portal = configure_valid_robot_request(robot_service_mock)
+
+    response = client.post(
+        "/robots/bitrix24",
+        data=make_robot_payload(
+            code=NUMBER_ROBOT_CODE,
+            multiple_field_mode="append",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"result": "success"}
+
+    robot_service_mock.update_deal.assert_awaited_once_with(
+        portal=portal,
+        deal_id=TEST_DEAL_ID,
+        fields={TEST_NUMBER_FIELD: TEST_GENERATED_NUMBER},
+    )
+
+    robot_service_mock.add_deal_field_value.assert_not_awaited()
