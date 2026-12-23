@@ -263,6 +263,8 @@ async def test_deliver_logs_bitrix_verification_error(
     assert kwargs["operation"] == "verify_deal"
 
     assert kwargs["context"] == {
+        "portal_id": str(portal.id),
+        "deal_id": TEST_DEAL_ID,
         "rest_method": "crm.deal.get",
         "http_status": 403,
         "error_code": "ACCESS_DENIED",

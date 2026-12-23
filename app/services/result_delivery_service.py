@@ -31,6 +31,7 @@ class DealFieldResultDelivery:
         portal: object,
         deal_id: int,
         operation: str,
+        target_field: str,
         rest_method: str | None = None,
         http_status: int | None = None,
         error_code: str | None = None,
@@ -39,6 +40,7 @@ class DealFieldResultDelivery:
         context = {
             "portal_id": str(portal.id),
             "deal_id": deal_id,
+            "target_field": target_field,
         }
 
         if rest_method is not None:
@@ -91,6 +93,7 @@ class DealFieldResultDelivery:
                         portal=portal,
                         deal_id=deal_id,
                         operation="add_deal_field_value",
+                        target_field=target_field,
                         rest_method=exc.method,
                         http_status=exc.status_code,
                         error_code=exc.error_code,
@@ -116,6 +119,7 @@ class DealFieldResultDelivery:
                         portal=portal,
                         deal_id=deal_id,
                         operation="update_deal",
+                        target_field=target_field,
                         rest_method=exc.method,
                         http_status=exc.status_code,
                         error_code=exc.error_code,
@@ -133,6 +137,7 @@ class DealFieldResultDelivery:
                 portal=portal,
                 deal_id=deal_id,
                 operation=operation,
+                target_field=target_field,
             )
             raise error
 
@@ -149,6 +154,7 @@ class DealFieldResultDelivery:
                     portal=portal,
                     deal_id=deal_id,
                     operation="verify_deal",
+                    target_field=target_field,
                     rest_method=exc.method,
                     http_status=exc.status_code,
                     error_code=exc.error_code,
@@ -173,5 +179,6 @@ class DealFieldResultDelivery:
                 portal=portal,
                 deal_id=deal_id,
                 operation="verify_deal",
+                target_field=target_field,
             )
             raise error
