@@ -195,6 +195,66 @@ async def test_call_detects_rest_v3_error(
 
 
 @pytest.mark.asyncio
+async def test_call_logs_crm_update_error_with_field_context(
+    rest_client: Bitrix24RESTClient,
+    monkeypatch,
+) -> None:
+    """CRM update errors must include deal and target field context."""
+    validation = [
+        {
+            "field": "opportunity",
+            "message": "Invalid field value",
+        }
+    ]
+
+    mock_http_response(
+        monkeypatch,
+        httpx.Response(
+            400,
+            json={
+                "error": {
+                    "code": "BITRIX_REST_V3_EXCEPTION_DTOVALIDATIONEXCEPTION",
+                    "message": "Field validation failed",
+                    "validation": validation,
+                }
+            },
+        ),
+    )
+
+    with patch.object(
+        client_module.error_logging_service,
+        "log_error",
+    ) as log_error:
+        with pytest.raises(Bitrix24APIError) as exc_info:
+            await rest_client.call(
+                client_endpoint="https://example.bitrix24.com/rest/",
+                access_token="test-token",
+                method="crm.deal.update",
+                params={
+                    "id": 123,
+                    "fields": {
+                        "OPPORTUNITY": "invalid-value",
+                    },
+                },
+            )
+
+    assert exc_info.value.logged is True
+
+    log_error.assert_called_once()
+
+    context = log_error.call_args.kwargs["context"]
+
+    assert context == {
+        "rest_method": "crm.deal.update",
+        "error_code": "BITRIX_REST_V3_EXCEPTION_DTOVALIDATIONEXCEPTION",
+        "deal_id": 123,
+        "target_field": "OPPORTUNITY",
+        "validation": validation,
+        "http_status": 400,
+    }
+
+
+@pytest.mark.asyncio
 async def test_call_detects_invalid_json(
     rest_client: Bitrix24RESTClient,
     monkeypatch,

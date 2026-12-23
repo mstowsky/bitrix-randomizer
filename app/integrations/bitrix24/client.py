@@ -173,6 +173,27 @@ class Bitrix24RESTClient:
                     "error_code": exc.error_code,
                 }
 
+                request_params = params or {}
+
+                deal_id = request_params.get("id")
+                if isinstance(deal_id, int):
+                    context["deal_id"] = deal_id
+
+                if exc.method == "crm.deal.update":
+                    fields = request_params.get("fields")
+
+                    if isinstance(fields, dict) and len(fields) == 1:
+                        target_field = next(iter(fields))
+
+                        if isinstance(target_field, str):
+                            context["target_field"] = target_field
+
+                elif exc.method == "crm.deal.addfieldvalue":
+                    target_field = request_params.get("fieldName")
+
+                    if isinstance(target_field, str):
+                        context["target_field"] = target_field
+
                 if exc.validation:
                     context["validation"] = exc.validation
 
