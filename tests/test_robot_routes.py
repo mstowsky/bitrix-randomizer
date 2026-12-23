@@ -221,6 +221,7 @@ def test_robot_request_generates_number_and_updates_deal(
     assert robot_request.properties == {
         "generator_id": str(TEST_GENERATOR_ID),
         "target_field": TEST_NUMBER_FIELD,
+        "multiple_field_mode": "overwrite",
     }
     assert robot_request.auth is not None
     assert robot_request.auth.member_id == "test-member-id"
