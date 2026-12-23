@@ -586,6 +586,10 @@ async def test_call_sends_crm_add_deal_field_value_via_rest_v3(
             "unknown_field",
         ),
         (
+            "BITRIX_REST_V3_EXCEPTION_VALIDATION_DTOVALIDATIONEXCEPTION",
+            "field_value_validation",
+        ),
+        (
             "BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION",
             "request_validation",
         ),

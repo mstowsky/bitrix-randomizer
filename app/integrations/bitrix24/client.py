@@ -29,6 +29,10 @@ def _classify_bitrix_api_error(error_code: str) -> tuple[str, str]:
             "field_value_validation",
             "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля.",
         ),
+        "BITRIX_REST_V3_EXCEPTION_VALIDATION_DTOVALIDATIONEXCEPTION": (
+            "field_value_validation",
+            "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля.",
+        ),
         "ACCESS_DENIED": (
             "access_denied",
             (
