@@ -372,8 +372,47 @@ async def test_update_deal_uses_portal_credentials(
     robot_service.crm_client.update_deal.assert_awaited_once_with(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="stored-access-token",
+        portal_id="portal-id",
         deal_id=17,
         fields=fields,
+    )
+
+
+@pytest.mark.asyncio
+async def test_add_deal_field_value_uses_portal_credentials(
+    robot_service: Bitrix24RobotService,
+) -> None:
+    """A multiple deal field is updated using the portal's credentials."""
+    portal = MagicMock()
+    portal.id = "portal-id"
+    portal.client_endpoint = "https://example.bitrix24.com/rest/"
+
+    robot_service.portal_service.get_valid_access_token = AsyncMock(
+        return_value="stored-access-token",
+    )
+    robot_service.crm_client.add_deal_field_value = AsyncMock(
+        return_value=True,
+    )
+
+    result = await robot_service.add_deal_field_value(
+        portal=portal,
+        deal_id=17,
+        field_name="UF_CRM_123456",
+        value="Generated value",
+    )
+
+    assert result is True
+
+    robot_service.portal_service.get_valid_access_token.assert_awaited_once_with(
+        "portal-id",
+    )
+    robot_service.crm_client.add_deal_field_value.assert_awaited_once_with(
+        client_endpoint="https://example.bitrix24.com/rest/",
+        access_token="stored-access-token",
+        deal_id=17,
+        field_name="UF_CRM_123456",
+        value="Generated value",
+        portal_id="portal-id",
     )
 
 

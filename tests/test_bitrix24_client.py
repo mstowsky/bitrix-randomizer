@@ -230,6 +230,7 @@ async def test_call_logs_crm_update_error_with_field_context(
             await rest_client.call(
                 client_endpoint="https://example.bitrix24.com/rest/",
                 access_token="test-token",
+                portal_id="portal-123",
                 method="crm.deal.update",
                 params={
                     "id": 123,
@@ -252,6 +253,7 @@ async def test_call_logs_crm_update_error_with_field_context(
         "error_hint": (
             "Bitrix24 отклонил значение или формат поля. Проверьте тип и допустимые значения поля."
         ),
+        "portal_id": "portal-123",
         "deal_id": 123,
         "target_field": "OPPORTUNITY",
         "validation": validation,

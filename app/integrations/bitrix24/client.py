@@ -242,6 +242,7 @@ class Bitrix24RESTClient:
         method: str,
         params: dict[str, object] | None = None,
         idempotency_key: str | None = None,
+        portal_id: str | None = None,
     ) -> dict[str, object]:
         """Send a REST request and centrally log Bitrix24 API errors."""
         try:
@@ -258,6 +259,9 @@ class Bitrix24RESTClient:
                     "rest_method": exc.method,
                     "error_code": exc.error_code,
                 }
+
+                if portal_id is not None:
+                    context["portal_id"] = portal_id
 
                 error_category, error_hint = _classify_bitrix_api_error(
                     exc.error_code,

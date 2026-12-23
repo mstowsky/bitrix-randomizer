@@ -106,6 +106,7 @@ class Bitrix24CRMClient:
         access_token: str,
         deal_id: int,
         fields: dict[str, object],
+        portal_id: str | None = None,
     ) -> bool:
         """Update selected fields of an existing deal."""
         if deal_id <= 0:
@@ -117,6 +118,7 @@ class Bitrix24CRMClient:
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
+            portal_id=portal_id,
             method="crm.deal.update",
             params={
                 "id": deal_id,
@@ -143,6 +145,7 @@ class Bitrix24CRMClient:
         deal_id: int,
         field_name: str,
         value: int | str,
+        portal_id: str | None = None,
     ) -> bool:
         """Append a value to a multiple deal field."""
         if deal_id <= 0:
@@ -154,6 +157,7 @@ class Bitrix24CRMClient:
         response_data = await self.rest_client.call(
             client_endpoint=client_endpoint,
             access_token=access_token,
+            portal_id=portal_id,
             method="crm.deal.addfieldvalue",
             params={
                 "id": deal_id,

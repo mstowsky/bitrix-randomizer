@@ -144,6 +144,7 @@ class Bitrix24RobotService:
         return await self.crm_client.update_deal(
             client_endpoint=portal.client_endpoint,
             access_token=access_token,
+            portal_id=str(portal.id),
             deal_id=deal_id,
             fields=fields,
         )
@@ -166,6 +167,7 @@ class Bitrix24RobotService:
         return await self.crm_client.add_deal_field_value(
             client_endpoint=portal.client_endpoint,
             access_token=access_token,
+            portal_id=str(portal.id),
             deal_id=deal_id,
             field_name=field_name,
             value=value,

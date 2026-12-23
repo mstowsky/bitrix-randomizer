@@ -135,6 +135,7 @@ async def test_update_deal_success(
     crm_client.rest_client.call.assert_awaited_once_with(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
+        portal_id=None,
         method="crm.deal.update",
         params={
             "id": 123,
@@ -314,6 +315,7 @@ async def test_add_deal_field_value_success(
     crm_client.rest_client.call.assert_awaited_once_with(
         client_endpoint="https://example.bitrix24.com/rest/",
         access_token="access-token",
+        portal_id=None,
         method="crm.deal.addfieldvalue",
         params={
             "id": 123,
