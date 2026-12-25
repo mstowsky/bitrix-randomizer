@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
         try:
             Fernet(self.encryption_key.encode("utf-8"))
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             raise ValueError("ENCRYPTION_KEY must be a valid Fernet key.") from None
 
         url_fields = (
