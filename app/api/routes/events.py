@@ -32,6 +32,8 @@ from app.services.event_service import (
     InvalidApplicationToken,
 )
 
+from app.api.request_body import read_limited_request_body
+
 router = APIRouter()
 DB_DEPENDENCY = Depends(get_db)
 
@@ -64,7 +66,7 @@ async def get_event_payload(request: Request) -> dict:
     media_type = content_type.split(";", maxsplit=1)[0].strip().lower()
 
     try:
-        body = await request.body()
+        body = await read_limited_request_body(request)
 
         if media_type == "application/json" or media_type.endswith("+json"):
             payload = json.loads(body)

@@ -23,6 +23,7 @@ from app.services.robot_service import (
     InvalidRobotApplicationToken,
     InvalidRobotContext,
 )
+from app.api.request_body import read_limited_request_body
 
 router = APIRouter()
 
@@ -47,7 +48,9 @@ async def handle_bitrix24_robot(
         )
 
     try:
-        payload = parse_robot_form_payload(await request.body())
+        payload = parse_robot_form_payload(
+            await read_limited_request_body(request),
+        )
         logger.info(
             "Received Bitrix24 CRM robot request.",
         )
