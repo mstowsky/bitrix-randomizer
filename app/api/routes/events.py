@@ -286,7 +286,10 @@ async def handle_bitrix24_event(
         if isinstance(event, AppUninstallEvent):
             raise HTTPException(status_code=403, detail="Forbidden") from exc
 
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid Bitrix24 application installation request.",
+        ) from exc
 
     except Bitrix24APIError as exc:
         # REST-клиент уже регистрирует свои ошибки.

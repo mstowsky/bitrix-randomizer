@@ -283,16 +283,36 @@ def test_install_event_value_error_returns_400(
     client,
     installation_mocks,
 ):
-    """Invalid installation credentials return a client error."""
+    """Invalid installation errors must not expose internal messages."""
     service, _, _ = installation_mocks
-    service.handle_app_install.side_effect = ValueError("Invalid installation data")
+    sentinel = "internal-diagnostic-sentinel"
+    service.handle_app_install.side_effect = ValueError(sentinel)
 
-    response = client.post(
-        "/events/bitrix24",
-        json=make_install_payload(),
-    )
+    with patch(
+        "app.api.routes.events.error_logging_service.log_error",
+    ) as log_error:
+        response = client.post(
+            "/events/bitrix24",
+            json=make_install_payload(),
+        )
 
     assert response.status_code == 400
+    assert response.json() == {
+        "detail": "Invalid Bitrix24 application installation request.",
+    }
+
+    assert sentinel not in response.text
+
+    log_error.assert_called_once()
+
+    kwargs = log_error.call_args.kwargs
+
+    assert kwargs["error"] is service.handle_app_install.side_effect
+    assert kwargs["module"] == "events"
+    assert kwargs["operation"] == "process_installation"
+    assert kwargs["context"] == {
+        "event_name": "ONAPPINSTALL",
+    }
 
 
 def test_uninstall_invalid_token_returns_403(client, monkeypatch):
