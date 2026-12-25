@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.api.request_body import read_limited_request_body
 from app.core.config import settings
 from app.core.error_logging import error_logging_service
 from app.database.database import get_db
@@ -31,8 +32,6 @@ from app.services.event_service import (
     Bitrix24EventService,
     InvalidApplicationToken,
 )
-
-from app.api.request_body import read_limited_request_body
 
 router = APIRouter()
 DB_DEPENDENCY = Depends(get_db)

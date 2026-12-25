@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.api.request_body import read_limited_request_body
 from app.core.error_logging import error_logging_service
 from app.database.database import get_db
 from app.integrations.bitrix24.client import Bitrix24APIError
@@ -23,7 +24,6 @@ from app.services.robot_service import (
     InvalidRobotApplicationToken,
     InvalidRobotContext,
 )
-from app.api.request_body import read_limited_request_body
 
 router = APIRouter()
 

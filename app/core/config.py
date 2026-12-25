@@ -1,5 +1,9 @@
 """Application settings."""
 
+from urllib.parse import urlparse
+
+from cryptography.fernet import Fernet
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,7 +28,66 @@ class Settings(BaseSettings):
 
     encryption_key: str
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/bitrix_randomizer"
+    database_url: str = ""
+
+    @model_validator(mode="after")
+    def validate_configuration(self) -> Settings:
+        """Validate configuration according to the selected environment."""
+        environment = self.app_env.strip().lower()
+
+        if environment not in {"dev", "development", "test", "production"}:
+            raise ValueError("APP_ENV must be dev, development, test or production.")
+
+        self.app_env = environment
+
+        try:
+            Fernet(self.encryption_key.encode("utf-8"))
+        except ValueError, TypeError:
+            raise ValueError("ENCRYPTION_KEY must be a valid Fernet key.") from None
+
+        url_fields = (
+            "bitrix24_base_url",
+            "bitrix24_event_handler_url",
+            "bitrix24_robot_handler_url",
+        )
+
+        for field_name in url_fields:
+            value = getattr(self, field_name).strip()
+
+            if value:
+                parsed = urlparse(value)
+                if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                    raise ValueError(f"{field_name.upper()} must be a valid HTTP(S) URL.")
+
+        if environment == "production":
+            required_fields = (
+                "client_id",
+                "client_secret",
+                "bitrix24_base_url",
+                "bitrix24_event_handler_url",
+                "bitrix24_robot_handler_url",
+                "database_url",
+            )
+
+            missing_fields = [
+                field_name.upper()
+                for field_name in required_fields
+                if not getattr(self, field_name).strip()
+            ]
+
+            if missing_fields:
+                raise ValueError(
+                    "Missing required production settings: " + ", ".join(missing_fields)
+                )
+
+            if self.debug:
+                raise ValueError("DEBUG must be false in production.")
+
+            database_scheme = urlparse(self.database_url).scheme
+            if database_scheme not in {"postgresql", "postgresql+psycopg"}:
+                raise ValueError("DATABASE_URL must use PostgreSQL.")
+
+        return self
 
 
 settings = Settings()
