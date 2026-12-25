@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     encryption_key: str
 
-    database_url: str = ""
+    database_url: str
 
     @model_validator(mode="after")
     def validate_configuration(self) -> Settings:
@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
         try:
             Fernet(self.encryption_key.encode("utf-8"))
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             raise ValueError("ENCRYPTION_KEY must be a valid Fernet key.") from None
 
         url_fields = (
@@ -59,6 +59,15 @@ class Settings(BaseSettings):
                 if parsed.scheme not in {"http", "https"} or not parsed.netloc:
                     raise ValueError(f"{field_name.upper()} must be a valid HTTP(S) URL.")
 
+        database_url = self.database_url.strip()
+
+        if not database_url:
+            raise ValueError("DATABASE_URL is required.")
+
+        database_scheme = urlparse(database_url).scheme
+        if database_scheme not in {"postgresql", "postgresql+psycopg"}:
+            raise ValueError("DATABASE_URL must use PostgreSQL.")
+
         if environment == "production":
             required_fields = (
                 "client_id",
@@ -66,7 +75,6 @@ class Settings(BaseSettings):
                 "bitrix24_base_url",
                 "bitrix24_event_handler_url",
                 "bitrix24_robot_handler_url",
-                "database_url",
             )
 
             missing_fields = [
@@ -82,10 +90,6 @@ class Settings(BaseSettings):
 
             if self.debug:
                 raise ValueError("DEBUG must be false in production.")
-
-            database_scheme = urlparse(self.database_url).scheme
-            if database_scheme not in {"postgresql", "postgresql+psycopg"}:
-                raise ValueError("DATABASE_URL must use PostgreSQL.")
 
         return self
 

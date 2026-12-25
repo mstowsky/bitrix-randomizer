@@ -12,6 +12,7 @@ def valid_settings() -> dict:
     """Return valid development configuration."""
     return {
         "encryption_key": Fernet.generate_key().decode("utf-8"),
+        "database_url": "postgresql+psycopg://user:password@localhost:5432/test_db",
     }
 
 
@@ -231,13 +232,38 @@ def test_invalid_bitrix_url(
         "not-a-database-url",
     ],
 )
-def test_invalid_production_database_scheme(
-    valid_production_settings: dict,
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "mysql://user:password@localhost/database",
+        "sqlite:///database.db",
+        "not-a-database-url",
+    ],
+)
+@pytest.mark.parametrize(
+    "environment",
+    ["dev", "test", "production"],
+)
+def test_invalid_database_scheme(
+    valid_settings: dict,
     database_url: str,
+    environment: str,
 ) -> None:
-    """Production database URL must use PostgreSQL."""
-    settings_data = valid_production_settings.copy()
+    """Database URL must use PostgreSQL in every environment."""
+    settings_data = valid_settings.copy()
     settings_data["database_url"] = database_url
+    settings_data["app_env"] = environment
+
+    if environment == "production":
+        settings_data.update(
+            {
+                "client_id": "test-client-id",
+                "client_secret": "test-client-secret",
+                "bitrix24_base_url": "https://example.bitrix24.ru",
+                "bitrix24_event_handler_url": ("https://example.com/randomizer/events/bitrix24"),
+                "bitrix24_robot_handler_url": ("https://example.com/randomizer/robots/bitrix24"),
+            }
+        )
 
     with pytest.raises(ValidationError, match="DATABASE_URL must use PostgreSQL"):
         Settings(
@@ -275,7 +301,7 @@ def test_development_allows_debug_and_empty_optional_settings(
     assert settings.client_id == ""
     assert settings.client_secret == ""
     assert settings.bitrix24_base_url == ""
-    assert settings.database_url == ""
+    assert settings.database_url == valid_settings["database_url"]
 
 
 def test_production_validation_error_does_not_leak_secrets(
@@ -295,3 +321,25 @@ def test_production_validation_error_does_not_leak_secrets(
     error_message = str(exc_info.value)
 
     assert "production-secret-sentinel" not in error_message
+
+
+def test_missing_database_url(valid_settings: dict) -> None:
+    """Database URL is required in every environment."""
+    settings_data = valid_settings.copy()
+    settings_data.pop("database_url")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            **settings_data,
+        )
+
+
+def test_empty_database_url(valid_settings: dict) -> None:
+    """Empty database URL is rejected in every environment."""
+    with pytest.raises(ValidationError, match="DATABASE_URL is required"):
+        Settings(
+            _env_file=None,
+            **valid_settings,
+            database_url="",
+        )
