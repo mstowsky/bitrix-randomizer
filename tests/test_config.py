@@ -119,7 +119,10 @@ def test_environment_is_normalized(
 def test_missing_encryption_key() -> None:
     """Encryption key is required in every environment."""
     with pytest.raises(ValidationError):
-        Settings(_env_file=None)
+        Settings(
+            _env_file=None,
+            database_url="postgresql+psycopg://user:password@localhost:5432/test_db",
+        )
 
 
 @pytest.mark.parametrize(
@@ -133,10 +136,11 @@ def test_missing_encryption_key() -> None:
 )
 def test_invalid_encryption_key(encryption_key: str) -> None:
     """Invalid Fernet keys are rejected."""
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="ENCRYPTION_KEY must be a valid Fernet key"):
         Settings(
             _env_file=None,
             encryption_key=encryption_key,
+            database_url="postgresql+psycopg://user:password@localhost:5432/test_db",
         )
 
 
@@ -148,6 +152,7 @@ def test_invalid_encryption_key_does_not_leak_secret() -> None:
         Settings(
             _env_file=None,
             encryption_key=secret,
+            database_url="postgresql+psycopg://user:password@localhost:5432/test_db",
         )
 
     assert secret not in str(exc_info.value)
