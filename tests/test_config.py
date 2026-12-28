@@ -329,9 +329,11 @@ def test_missing_database_url(valid_settings: dict) -> None:
 
 def test_empty_database_url(valid_settings: dict) -> None:
     """Empty database URL is rejected in every environment."""
+    settings_data = valid_settings.copy()
+    settings_data["database_url"] = ""
+
     with pytest.raises(ValidationError, match="DATABASE_URL is required"):
         Settings(
             _env_file=None,
-            **valid_settings,
-            database_url="",
+            **settings_data,
         )
