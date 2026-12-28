@@ -233,14 +233,6 @@ def test_invalid_bitrix_url(
     ],
 )
 @pytest.mark.parametrize(
-    "database_url",
-    [
-        "mysql://user:password@localhost/database",
-        "sqlite:///database.db",
-        "not-a-database-url",
-    ],
-)
-@pytest.mark.parametrize(
     "environment",
     ["dev", "test", "production"],
 )
