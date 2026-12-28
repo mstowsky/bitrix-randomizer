@@ -64,9 +64,18 @@ class Settings(BaseSettings):
         if not database_url:
             raise ValueError("DATABASE_URL is required.")
 
-        database_scheme = urlparse(database_url).scheme
+        try:
+            parsed_database_url = urlparse(database_url)
+            database_scheme = parsed_database_url.scheme
+            database_host = parsed_database_url.hostname
+        except ValueError:
+            raise ValueError("DATABASE_URL must be a valid PostgreSQL URL.") from None
+
         if database_scheme not in {"postgresql", "postgresql+psycopg"}:
             raise ValueError("DATABASE_URL must use PostgreSQL.")
+
+        if not database_host:
+            raise ValueError("DATABASE_URL must be a valid PostgreSQL URL.")
 
         if environment == "production":
             required_fields = (

@@ -342,3 +342,30 @@ def test_empty_database_url(valid_settings: dict) -> None:
             _env_file=None,
             **settings_data,
         )
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "postgresql://",
+        "postgresql:///test_db",
+        "postgresql://:5432/test_db",
+        "postgresql://[::1/test_db",
+    ],
+)
+def test_invalid_postgresql_database_url(
+    valid_settings: dict,
+    database_url: str,
+) -> None:
+    """PostgreSQL URL must contain a valid database host."""
+    settings_data = valid_settings.copy()
+    settings_data["database_url"] = database_url
+
+    with pytest.raises(
+        ValidationError,
+        match="DATABASE_URL must be a valid PostgreSQL URL",
+    ):
+        Settings(
+            _env_file=None,
+            **settings_data,
+        )
